@@ -74,8 +74,8 @@
           <section class="card row keep center" style="width:min(560px,100%);gap:24px;flex-wrap:wrap">
             <div class="grow" style="min-width:230px"><div class="muted">Stock value (retail)</div><div style="font:700 42px var(--font-head)" data-count="${value}" data-money>${money(value)}</div>
               <div class="row keep center" style="gap:10px"><span class="small muted">+${weekIn} units received this week</span></div>
-              <div class="g2" style="gap:8px 16px;margin-top:18px">${[["#111111", c.ok + " in stock"], ["#D97706", c.low + " low"], ["#B4173A", c.out + " sold out"], ["#9CA3AF", c.used + " used"]].map(([col, t]) => `<span class="small row keep center" style="gap:8px"><i style="width:12px;height:12px;border-radius:3px;background:${col};display:inline-block"></i>${t}</span>`).join("")}</div></div>
-            ${donut([[c.ok, "#111111"], [c.low, "#D97706"], [c.out, "#B4173A"], [c.used, "#9CA3AF"]], 170, 22, inv.length, "SKUs")}
+              <div class="g2" style="gap:8px 16px;margin-top:18px">${[["var(--ok-col)", c.ok + " in stock"], ["#D97706", c.low + " low"], ["#B4173A", c.out + " sold out"], ["#9CA3AF", c.used + " used"]].map(([col, t]) => `<span class="small row keep center" style="gap:8px"><i style="width:12px;height:12px;border-radius:3px;background:${col};display:inline-block"></i>${t}</span>`).join("")}</div></div>
+            ${donut([[c.ok, "var(--ok-col)"], [c.low, "#D97706"], [c.out, "#B4173A"], [c.used, "#9CA3AF"]], 170, 22, inv.length, "SKUs")}
           </section>
           <section class="grow tiles">${tiles.map(([href, i, n, t, d]) => `<a class="card tile" href="${href}" ${t === "add a product" ? 'data-newproduct' : ""} style="padding:18px"><div class="row keep between center"><span class="circ">${ico(i, 20)}</span><b style="font:700 30px var(--font-head)" ${typeof n === "number" ? `data-count="${n}"` : ""}>${n}</b></div><b style="display:block;margin-top:12px">${t}</b><span class="small muted">${esc(d)}</span></a>`).join("")}</section>
         </div>
@@ -123,7 +123,7 @@
           <div class="search" style="width:260px"><label class="sr-only" for="iq">Search stock</label>${ico("search", 18)}<input id="iq" type="search" placeholder="Search SKU or name" value="${esc(st.invQ)}"></div>
           <div class="chips">${cats.map((c) => `<button class="chip ${c === st.invCat ? "on" : ""}" data-icat="${c}">${label(c)} · ${n(c)}</button>`).join("")}</div></div>
           <button class="btn p sm" id="newp">${ico("plus", 18, "currentColor")}New product</button></div>
-        <div class="card table-card" style="margin-top:18px"><div class="table-wrap"><table><thead><tr><th>Product</th><th>Category</th><th>Stock <span class="small muted" style="font-weight:400">(full bar = target, line = low level)</span></th><th>Low level</th><th>Price</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>
+        <div class="card table-card" style="margin-top:18px"><div class="table-wrap"><table><thead><tr><th>Product</th><th>Category</th><th data-label="Stock">Stock <span class="small muted" style="font-weight:400">(full bar = target, line = low level)</span></th><th>Low level</th><th>Price</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>
         ${list.map((p) => `<tr><td><div class="row keep center" style="gap:12px"><div class="art" style="width:64px;height:44px;flex-shrink:0">${art(p.art, p.name)}</div><div><b>${esc(p.name)}</b><div class="small muted">${esc(p.sku)}</div></div></div></td>
           <td>${esc(CAT[p.category] || p.category)}<div class="small muted">${esc(p.type)}</div></td><td>${stockBar(p)}</td><td>${p.lowStockLevel}</td><td>${money(p.price)}</td><td>${invBadge(p)}</td>
           <td><div class="row keep" style="gap:8px;justify-content:flex-end">${p.archived ? `<button class="btn p xs" data-restore="${esc(p.sku)}">Put back on store</button>` : `${p.low ? `<a class="btn p xs" href="#low-stock">Reorder</a>` : ""}<button class="btn xs" data-restock="${esc(p.sku)}">Restock</button>`}<button class="btn xs icon" data-edit="${esc(p.sku)}" aria-label="Edit ${esc(p.name)}">${ico("edit", 16)}</button></div></td></tr>`).join("") || `<tr><td colspan="7" class="muted" style="text-align:center;padding:28px">No products match.</td></tr>`}
@@ -289,7 +289,7 @@
         <datalist id="spec-labels"></datalist></div>
       <div class="field"><label for="f-desc">Description <span class="small muted" style="font-weight:400">(optional)</span></label>
         <textarea id="f-desc" rows="4" maxlength="2000" placeholder="A few lines for customers: what it's good for, what's in the box…">${esc(p.description || "")}</textarea>
-        <div class="help row keep between"><span>Customers see this on the product page.</span><span><span id="f-desc-n">${(p.description || "").length}</span> / 2000</span></div></div>
+        <div class="help row keep between"><span>Customers see this on the product page.</span><span class="nowrap"><span id="f-desc-n">${(p.description || "").length}</span> / 2000</span></div></div>
       <div class="err hidden" id="f-err"></div>
       <div class="actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn p grow" id="f-save">${isNew ? "Add product" : "Save changes"}</button></div>
       ${isNew ? "" : `<div class="danger-zone"><button type="button" class="btn xs dg" id="f-del">${ico("x", 14, "currentColor")}Delete product</button><span class="small muted">Never sold: deleted for good. In past orders: hidden from the store.</span></div>`}</form>`, (o, close) => {

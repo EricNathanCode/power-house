@@ -119,7 +119,7 @@
   function donut(parts, size = 170, sw = 20, center = "", sub = "") {
     const r = (size - sw) / 2, c = 2 * Math.PI * r, total = parts.reduce((s, p) => s + p[0], 0) || 1;
     let off = 0;
-    const segs = parts.map(([v, col]) => { const len = (c * v) / total; const g = v > 0 && v < total ? 3 : 0; const s = `<circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-dasharray="${Math.max(len - g, 0)} ${c}" stroke-dashoffset="${-off}" transform="rotate(-90 ${size / 2} ${size / 2})"/>`; off += len; return s; }).join("");
+    const segs = parts.map(([v, col]) => { const len = (c * v) / total; const g = v > 0 && v < total ? 3 : 0; const s = `<circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" style="stroke:${col}" stroke-width="${sw}" stroke-dasharray="${Math.max(len - g, 0)} ${c}" stroke-dashoffset="${-off}" transform="rotate(-90 ${size / 2} ${size / 2})"/>`; off += len; return s; }).join("");
     return `<div style="position:relative;width:${size}px;height:${size}px;flex-shrink:0"><svg class="donut-svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--line)" stroke-width="${sw}"/>${segs}</svg><div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center"><b style="font:700 ${Math.round(size / 6)}px var(--font-head)">${center}</b><span class="small muted">${sub}</span></div></div>`;
   }
 
@@ -290,9 +290,14 @@
   /* phones: every table turns into a stack of cards; each cell gets its column name as a label (2026-11-07) */
   function labelTables(root = document) {
     root.querySelectorAll("table").forEach((t) => {
-      const heads = [...t.querySelectorAll("thead th")].map((th) => th.textContent.trim());
+      const heads = [...t.querySelectorAll("thead th")].map((th) => th.dataset.label ?? th.textContent.trim()); // data-label = shorter name for phones
       if (!heads.length) return;
-      t.querySelectorAll("tbody tr").forEach((tr) => [...tr.children].forEach((td, i) => { if (!td.hasAttribute("data-label")) td.setAttribute("data-label", heads[i] || ""); }));
+      t.querySelectorAll("tbody tr").forEach((tr) => [...tr.children].forEach((td, i) => {
+        if (td.hasAttribute("data-label")) return;
+        td.setAttribute("data-label", heads[i] || "");
+        const parts = [...td.childNodes].filter((n) => n.nodeType === 1 || n.textContent.trim());
+        if (i > 0 && parts.length > 1 && td.colSpan === 1) { const w = document.createElement("div"); w.className = "td-stack"; while (td.firstChild) w.appendChild(td.firstChild); td.appendChild(w); }
+      }));
     });
   }
   let labelQueued = false;

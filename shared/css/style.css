@@ -1085,3 +1085,48 @@ button.tthumb:hover, button.tthumb:focus-visible { transform: translateY(-2px); 
 .stockbar .stocknum { display: flex; flex-direction: column; line-height: 1.25; min-width: 110px; }
 .stockbar .stocknum b { font-size: 15px; }
 .stockbar .stocknum .small { font-size: 12px; white-space: nowrap; }
+
+/* ---------- Phone + PC check (2026-12-01) ---------- */
+/* "in stock" in the Overview donut: black on the light theme, yellow on the dark theme (black was invisible there) */
+:root { --ok-col: #111111; }
+[data-theme="dark"] { --ok-col: #FFE500; }
+.td-stack { display: block; }
+@media (max-width: 760px) {
+  /* header Log in / Sign up: hidden on phones (the bottom bar has Account → Log in). A later rule gave them
+     display:inline-flex and won over .hide-sm, so on phones they squeezed the cart off the screen */
+  .nav-right .hide-sm.nav-login, .nav-right .hide-sm.nav-signup { display: none; }
+  /* phone cards: a cell with two pieces of info stacks them on the right */
+  .table-wrap td > .td-stack { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; min-width: 0; }
+  .table-wrap td > .td-stack > * { text-align: right; }
+  /* long pop-ups (Edit product, New reorder): Save / Send stays at the bottom while staff scroll */
+  .modal form > .actions { position: sticky; bottom: -30px; z-index: 2; margin: 18px -30px -30px; padding: 14px 30px 22px; background: var(--surface); border-top: 1px solid var(--line); }
+  .modal form > .actions ~ .danger-zone { margin-top: 44px; }
+  .modal form > .actions { flex-direction: row; flex-wrap: nowrap; }   /* Cancel + Save side by side in the pinned bar */
+  .modal form > .actions .btn { width: auto; flex: 0 0 auto; }
+  .modal form > .actions .btn.grow { flex: 1 1 auto; }
+  .modal form > .actions .btn.p { order: 0; }
+}
+
+/* spec rows (label ..... value): when a long value wraps, the label and the dots stay on its first line */
+.leader { align-items: baseline; }
+.leader > :first-child { flex: none; max-width: 48%; }
+.leader > :last-child:not(.fill) { text-align: right; }
+
+/* home top section on tablets / small laptop windows (761-1100 px): the 560 px PC card left the headline
+   only ~110 px (one word per line). Stack them: headline first, card below. */
+@media (min-width: 761px) and (max-width: 1100px) {
+  #home > .row { flex-direction: column; align-items: stretch; }
+  #home > .row > .reveal:last-child { width: min(620px, 100%) !important; }
+}
+
+/* tablets / small laptop windows (761-1100 px): the header links are hidden there, so show the same bottom bar
+   phones use (Home, Search, Cart, Orders, Account); otherwise there was no way to get around */
+@media (min-width: 761px) and (max-width: 1100px) {
+  .tabbar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; height: 64px; z-index: 25; justify-content: space-around; align-items: center; background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+  .tabbar a { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 12px; color: var(--muted); }
+  .wrap { padding-bottom: 104px; }
+  .foot { padding-bottom: 92px; }
+  .toasts { bottom: 80px; }
+}
+/* 761-900 px: the header search box is dropped (the bottom bar has Search) so logo, Log in, Sign up and cart fit */
+@media (min-width: 761px) and (max-width: 900px) { .nav .search { display: none; } }

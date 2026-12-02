@@ -444,6 +444,24 @@ test("Sell to Us photos: optional, owner + staff only, up to 5, only while under
   assert.equal(late.status, 409, "no new photos after staff answered");
 });
 
+test("a used product made from a trade-in gets the customer's photo", async () => {
+  const login = async (path, body) => (await fetch(base + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).headers.getSetCookie()[0].split(";")[0];
+  const cust = await login("/api/auth/login", { email: "test1@example.com", password: "sample123" });
+  const staff = await login("/api/staff/login", { username: "staff01", password: "staff123" });
+  const call = (who, method, path, body) => fetch(base + path, { method, headers: { "content-type": "application/json", cookie: who }, body: body ? JSON.stringify(body) : undefined }).then((r) => r.json());
+  const t = await call(cust, "POST", "/api/trade-ins", { category: "Accessories", type: "Mouse", brand: "Photo", model: "Carry Mouse", condition: "Good", askingPrice: 300 });
+  const png = Buffer.concat([Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000000" + "1f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082", "hex"), Buffer.alloc(64)]);
+  await fetch(`${base}/api/trade-ins/${t.id}/photos`, { method: "POST", headers: { "content-type": "image/png", cookie: cust }, body: png });
+  await call(staff, "PUT", `/api/staff/trade-ins/${t.id}/offer`, { amount: 250 });
+  await call(cust, "PUT", `/api/trade-ins/${t.id}/answer`, { accept: true });
+  await call(staff, "PUT", `/api/staff/trade-ins/${t.id}/receive`);
+  const done = await call(staff, "PUT", `/api/staff/trade-ins/${t.id}/to-stock`, { price: 400 });
+  const p = await (await fetch(`${base}/api/products/${done.sku}`)).json();
+  assert.ok(p.image, "the used product has a photo");
+  const img = Buffer.from(await (await fetch(base + "/api" + p.image)).arrayBuffer());
+  assert.ok(img.equals(png), "it is the customer's photo");
+});
+
 test("too many login tries get blocked for a while", async () => {
   process.env.LOGIN_RATE_LIMIT = "3";
   const small = createApp().listen(0);

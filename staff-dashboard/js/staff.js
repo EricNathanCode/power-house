@@ -167,7 +167,7 @@
         <div class="card table-card" style="margin-top:18px"><div class="table-wrap"><table><thead><tr><th>Trade-in</th><th>Customer</th><th>Item</th><th>Condition</th><th>Asking</th><th>Suggested</th><th>Offer</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>
         ${list.map((t) => {
           let act = "", offer = t.offer ? money(t.offer) : "—";
-          if (t.status === "Under review") { offer = `<label class="sr-only" for="o-${t.id}">Offer</label><input type="number" id="o-${t.id}" value="${t.suggestedOffer || ""}" placeholder="₱" style="width:92px;height:38px">`; act = `<button class="btn p xs" data-offer="${t.id}">Send offer</button><button class="btn dg xs" data-reject="${t.id}">Decline</button>`; }
+          if (t.status === "Under review") { offer = `<label class="sr-only" for="o-${t.id}">Offer</label><input type="number" id="o-${t.id}" value="${t.suggestedOffer ? Math.min(t.suggestedOffer, t.askingPrice) : t.askingPrice}" placeholder="₱" style="width:92px;height:38px">`; act = `<button class="btn p xs" data-offer="${t.id}">Send offer</button><button class="btn dg xs" data-reject="${t.id}">Decline</button>`; }
           if (t.status === "Offer sent") act = '<span class="small muted">Waiting for customer</span>';
           if (t.status === "Accepted") act = `<button class="btn p xs" data-recv="${t.id}">Mark received</button>`;
           if (t.status === "Received") act = `<label class="sr-only" for="r-${t.id}">Resale price</label><input type="number" id="r-${t.id}" value="${Math.round((t.offer || 0) * 1.3)}" style="width:100%;height:36px" title="Resale price"><button class="btn p xs" data-tostock="${t.id}">Add to stock (used)</button>`;

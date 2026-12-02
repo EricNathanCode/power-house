@@ -133,6 +133,12 @@ async function addToStock(id, price) {
           specs: { Condition: `${cond}, inspected by staff`, Source: `Trade-in ${t.id}`, Warranty: "30 days" }
         }
       });
+      // the customer's own photo of this exact item (if they sent one) becomes the product photo on the store
+      const photo = await tx.tradeInPhoto.findFirst({ where: { tradeInId: t.id }, orderBy: { id: "asc" } });
+      if (photo) {
+        await tx.productImage.create({ data: { sku, mime: photo.mime, data: photo.data } });
+        await tx.product.update({ where: { sku }, data: { imageAt: new Date() } });
+      }
     }
     await tx.product.update({ where: { sku }, data: { stock: { increment: 1 }, archived: false } }); // back on sale if it was hidden
     await logMovement(tx, sku, 1, "tradeIn", t.id);

@@ -21,6 +21,8 @@
   $("#form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const btn = $("#go");
+    const missing = !$("#u").value.trim() ? "Enter your username." : !$("#p").value ? "Enter your password." : "";
+    if (missing) { $("#err").textContent = missing; $("#err").classList.remove("hidden"); (!$("#u").value.trim() ? $("#u") : $("#p")).focus(); return; }
     busy(btn, true, "Logging in…");
     try { await PH.api.staffLogin($("#u").value.trim(), $("#p").value); location.href = "index.html"; }
     catch (err) { busy(btn, false); $("#err").textContent = errorText(err); $("#err").classList.remove("hidden"); $("#p").select(); }

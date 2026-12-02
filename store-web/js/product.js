@@ -47,7 +47,7 @@
   $("#plus").onclick = () => { qty++; sync(); tick(1); };
   // press and hold (D36); a plain click while logged out opens the log-in dialog (shared handler in ui.js)
   $("#add").addEventListener("hold:done", () => { PH.cart.add(p.sku, qty); PH.ui.holdResult($("#add"), true); toast(`Added ${qty} × ${p.name} to your cart`); qty = 1; sync(); });
-  $("#buy").onclick = async () => { if (await PH.ui.needLogin()) return; PH.cart.add(p.sku, qty); location.href = "cart.html"; };
+  $("#buy").onclick = async () => { if (await PH.ui.needLogin()) return; PH.cart.add(p.sku, qty); location.href = "checkout.html"; }; // Buy now = add + go straight to checkout
   document.addEventListener("cart:change", sync);
   sync();
   PH.ui.storeFooter();

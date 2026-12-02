@@ -15,7 +15,9 @@
     "db:backup": "node scripts/db-backup.js",
     "db:restore": "node scripts/db-restore.js",
     "db:studio": "prisma studio",
-    "db:verify": "node scripts/db-verify.js"
+    "db:verify": "node scripts/db-verify.js",
+    "start:offline": "node --env-file=.env.offline src/server.js",
+    "offline:setup": "node --env-file=.env.offline scripts/offline-setup.js"
   },
   "engines": {
     "node": ">=20"

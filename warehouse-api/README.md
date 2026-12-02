@@ -20,6 +20,8 @@ Node.js + Prisma + PostgreSQL (Neon online, local PostgreSQL 18 offline). **Samp
 | `npm run db:seed` | Loads the sample data into an **empty** database (it stops if products already exist, so real data can't be wiped by accident) |
 | `npm run db:backup` | Saves everything (products, photos, orders, trade-ins) to `../backups/power-house-<date>.json` (not committed: it has customer data) |
 | `npm run db:restore -- ../backups/<file>.json` | Puts a backup back (asks you to type RESTORE first) |
+| `npm run offline:setup` | Offline Plan B: fills the local PostgreSQL from the newest backup (reads `.env.offline`, localhost only) |
+| `npm run start:offline` | Starts the API + website on the local database instead of Neon |
 | `npm run db:verify` | Checks the sample data (passwords hashed, low stock, next IDs, foreign keys) |
 | `npm run db:studio` | Opens Prisma Studio, a table viewer in the browser |
 | `npm run db:migrate -- --name what-changed` | After editing `prisma/schema.prisma`: makes a new migration (leader / database lead only) |
@@ -31,7 +33,15 @@ Node.js + Prisma + PostgreSQL (Neon online, local PostgreSQL 18 offline). **Samp
 - `scripts/`: connection and data checks
 
 ## Offline (Plan B)
-Install PostgreSQL 18, create a database `powerhouse`, change both lines in `.env` to the localhost address (see `.env.example`), then `npm run db:deploy` and `npm run db:seed`.
+Runs the whole store on this laptop with no internet, using the **real** products (photos, specs, stock) from the newest backup. The online `.env` (Neon) is never changed.
+
+1. While online, save the latest data: `npm run db:backup`
+2. Install PostgreSQL 18 (`winget install PostgreSQL.PostgreSQL.18`) and remember the password you set for `postgres`
+3. Create `warehouse-api/.env.offline` (gitignored) with the local address, a `SESSION_SECRET`, `PORT=4000` and `CORS_ORIGINS` (same keys as `.env.example`, using the offline lines)
+4. `npm run offline:setup` creates the `powerhouse` database and tables, then loads the newest file in `../backups` (it only runs against localhost)
+5. `npm run start:offline` then open http://localhost:4000/store-web/index.html (staff: http://localhost:4000/staff-dashboard/login.html). The start message says `database: local PostgreSQL (offline)`
+
+To go back online, just use `npm start` (or the live Render site). Orders made offline stay only on this laptop.
 
 ## Endpoints (all JSON, all under `/api`)
 🔓 anyone · 👤 customer login · 🔒 staff login. Errors always look like `{ "error": { "code", "message" } }`.

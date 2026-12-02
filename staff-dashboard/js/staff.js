@@ -128,7 +128,7 @@
           <td>${esc(CAT[p.category] || p.category)}<div class="small muted">${esc(p.type)}</div></td><td>${stockBar(p)}</td><td>${p.lowStockLevel}</td><td>${money(p.price)}</td><td>${invBadge(p)}</td>
           <td><div class="row keep" style="gap:8px;justify-content:flex-end">${p.archived ? `<button class="btn p xs" data-restore="${esc(p.sku)}">Put back on store</button>` : `${p.low ? `<a class="btn p xs" href="#low-stock">Reorder</a>` : ""}<button class="btn xs" data-restock="${esc(p.sku)}">Restock</button>`}<button class="btn xs icon" data-edit="${esc(p.sku)}" aria-label="Edit ${esc(p.name)}">${ico("edit", 16)}</button></div></td></tr>`).join("") || `<tr><td colspan="7" class="muted" style="text-align:center;padding:28px">No products match.</td></tr>`}
         </tbody></table></div></div>
-        <p class="small muted">${st.invCat === "hidden" ? "Hidden products are not on the store. They were in past orders, reorders or trade-ins, so they are kept for those records." : `Showing ${list.length} of ${inv.length - hidden.length} SKUs · most urgent first · target stock = 3 × low level`}</p>`;
+        <p class="small muted">${st.invCat === "hidden" ? "Hidden products are not on the store. They were in past orders, reorders or trade-ins, so they are kept for those records." : `Showing ${list.length} of ${inv.length - hidden.length} SKUs · most urgent first · target = how many you want after a restock (empty = 3 × low level)`}</p>`;
     },
 
     async "low-stock"() {

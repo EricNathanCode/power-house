@@ -14,10 +14,12 @@ Node.js + Prisma + PostgreSQL (Neon online, local PostgreSQL 18 offline). **Samp
 |---|---|
 | `npm start` | Runs the API **and** the website at http://localhost:4000 |
 | `npm run dev` | Same, but restarts by itself when you save a file |
-| `npm test` | 18 automatic tests of every endpoint and rule (⚠️ resets the data: not during a demo) |
+| `npm test` | 23 automatic tests of every endpoint and rule. They run in a separate `test` schema, so the real data is never touched |
 | `npm run db:check` | Tests the connection to the database in `.env` |
 | `npm run db:deploy` | Creates or updates the tables from `prisma/migrations` (use this on a new database, e.g. offline Plan B) |
-| `npm run db:seed` | **Wipes the data** and loads the sample data again (same data as `shared/js/data.js`) |
+| `npm run db:seed` | Loads the sample data into an **empty** database (it stops if products already exist, so real data can't be wiped by accident) |
+| `npm run db:backup` | Saves everything (products, photos, orders, trade-ins) to `../backups/power-house-<date>.json` (not committed: it has customer data) |
+| `npm run db:restore -- ../backups/<file>.json` | Puts a backup back (asks you to type RESTORE first) |
 | `npm run db:verify` | Checks the sample data (passwords hashed, low stock, next IDs, foreign keys) |
 | `npm run db:studio` | Opens Prisma Studio, a table viewer in the browser |
 | `npm run db:migrate -- --name what-changed` | After editing `prisma/schema.prisma`: makes a new migration (leader / database lead only) |

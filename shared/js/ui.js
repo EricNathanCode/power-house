@@ -375,7 +375,16 @@
   /* the API server can't be reached: say so once, clearly, instead of half-empty pages */
   document.addEventListener("ph:offline", () => {
     if (document.querySelector(".offline-bar")) return;
-    document.body.insertAdjacentHTML("afterbegin", `<div class="offline-bar" role="alert">${ico("alert", 18)}<span><b>Can't reach the Power House server.</b> Start it with <code>npm start</code> in the <code>warehouse-api</code> folder, then reload this page.</span><button type="button" class="btn xs" onclick="location.reload()">Reload</button></div>`);
+    // on our own computer: tell the team how to start the API; on the live site: a plain message for customers
+    const dev = location.protocol === "file:" || ["localhost", "127.0.0.1", "::1"].includes(location.hostname);
+    const msg = dev ? `<b>Can't reach the Power House server.</b> Start it with <code>npm start</code> in the <code>warehouse-api</code> folder, then reload this page.`
+      : `<b>The store can't be reached right now.</b> Please check your internet connection and try again in a minute.`;
+    document.body.insertAdjacentHTML("afterbegin", `<div class="offline-bar" role="alert">${ico("alert", 18)}<span>${msg}</span><button type="button" class="btn xs" onclick="location.reload()">Try again</button></div>`);
+    // a page that never got its data no longer says "Loading..." forever
+    setTimeout(() => {
+      const app = document.querySelector("#app");
+      if (app && /^\s*Loading/.test(app.textContent)) app.innerHTML = `<div class="card" style="text-align:center;padding:40px;max-width:560px;margin:24px auto"><span class="circ lg" style="margin:0 auto">${ico("alert", 26)}</span><h3 style="margin-top:14px">This page can't load right now</h3><p class="muted">Nothing was changed or lost. Try again in a minute.</p><button type="button" class="btn p" onclick="location.reload()">Try again</button></div>`;
+    }, 1500);
   });
   function requireLogin() {
     if (!PH.session.customerId()) { location.href = "login.html?next=" + encodeURIComponent(location.pathname.split("/").pop() + location.search); return false; }

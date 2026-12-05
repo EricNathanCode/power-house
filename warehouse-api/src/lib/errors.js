@@ -1,6 +1,7 @@
 /* Errors the API sends back on purpose. Every error has the same JSON shape:
    { "error": { "code": "OUT_OF_STOCK", "message": "Only 3 left of ...", ...extra } }
    The website shows `message` to the person; code is for the program. */
+// our own error: HTTP status + code + message
 class ApiError extends Error {
   constructor(status, code, message, extra = {}) {
     super(message);
@@ -10,6 +11,7 @@ class ApiError extends Error {
   }
 }
 
+// shortcuts for the common errors: 400 bad input, 404 not found, 409 conflict
 const bad = (message, extra) => new ApiError(400, "BAD_INPUT", message, extra);
 const notFound = (message = "Not found.") => new ApiError(404, "NOT_FOUND", message);
 const conflict = (code, message, extra) => new ApiError(409, code, message, extra);

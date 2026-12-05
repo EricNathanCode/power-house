@@ -1,10 +1,11 @@
-/* 08 Sign up + 09 Log in (sample accounts only; the real API will hash passwords, D9) */
+/* Sign up + Log in pages (one file for both). Sample accounts only; the server saves passwords as hashes. */
 (async () => {
   const { $, esc, ico, qs, errorText, busy, toast } = PH.ui;
   const isSignup = location.pathname.endsWith("signup.html");
   const next = qs("next") || "account.html";
   const safeNext = /^[a-z-]+\.html(\?.*)?$/i.test(next) ? next : "account.html"; // only our own pages
   await PH.ui.storeHeader(isSignup ? "" : "");
+  // already logged in -> skip the login page
   if (PH.session.customerId() && !isSignup) { location.href = safeNext; return; }
 
   const side = `<div class="photo grow" style="min-height:420px;background-image:linear-gradient(rgba(17,17,17,.15),rgba(17,17,17,.55)),url('../shared/img/keyboard.jpg');display:flex;flex-direction:column;justify-content:flex-end;padding:32px;color:#fff">
@@ -32,6 +33,7 @@
   if (isSignup) PH.ui.digitBoxes($("#phone"), [4, 3, 4], "Mobile number");
   const setErr = (id, msg) => { const box = $("#f-" + id); if (!box) return; box.classList.toggle("bad", !!msg); const e = box.querySelector(".err"); e.textContent = msg || ""; e.classList.toggle("hidden", !msg); };
 
+  // Submit: check the fields here first, then send them to the API
   $("#form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const btn = $("#go");
@@ -51,11 +53,13 @@
       if (bad) { $("#" + bad).focus(); return; }
       if (!agree) return;
       busy(btn, true, "Creating account…");
+      // create the account, then go back to the page you came from
       try { await PH.api.signup({ name, email, password: pw, phone }); toast("Account created. Welcome!"); location.href = safeNext; }
       catch (err) { busy(btn, false); setErr("email", errorText(err)); }
     } else {
       if (!email || !pw) { $("#login-err").textContent = "Enter your email and password."; $("#login-err").classList.remove("hidden"); return; }
       busy(btn, true, "Logging in…");
+      // log in, then go back to the page you came from
       try { await PH.api.login(email, pw); location.href = safeNext; }
       catch (err) { busy(btn, false); $("#login-err").textContent = errorText(err); $("#login-err").classList.remove("hidden"); $("#pw").select(); }
     }

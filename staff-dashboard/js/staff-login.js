@@ -1,6 +1,7 @@
-/* S1 Staff login: staff-only; customers use the store login (D9) */
+/* Staff login page. Only for staff; customers use the store login. */
 (() => {
   const { $, errorText, busy } = PH.ui;
+  // already logged in -> go straight to the dashboard
   if (PH.session.staff()) { location.href = "index.html"; return; }
   document.body.querySelector("#app").outerHTML = `<main id="app" class="row" style="min-height:100vh;gap:0">
     <div class="photo grow" style="min-height:300px;border-radius:0;background-image:url('../shared/img/motherboard.jpg')" role="img" aria-label="Motherboard photo"></div>
@@ -18,6 +19,7 @@
         <p class="small muted">Photo: motherboard by Jacek Halicki, CC BY-SA 4.0 · <a href="../store-web/index.html">Back to the store</a></p>
       </form></div></main>`;
   $("#u").focus();
+  // Log in: both fields are needed, then the API checks the username and password
   $("#form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const btn = $("#go");

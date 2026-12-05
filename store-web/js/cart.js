@@ -1,10 +1,12 @@
-/* 04 Cart, with a clear empty state (UI idea 4) */
+/* Cart page. Shows popular items when the cart is empty. */
 (async () => {
   const { $, esc, money, ico, art, productRow, dialog } = PH.ui;
   if (!PH.ui.requireLogin()) return; // the cart belongs to an account
   await PH.ui.storeHeader();
+  // a few popular products to show when the cart is empty
   const popular = (await PH.api.listProducts()).filter((p) => ["RAM-DDR4-16GB", "SSD-NVME-1TB", "KB-MECH-001", "HDD-2TB-72"].includes(p.sku));
 
+  // draw the cart (items, quantities, total). Runs again every time the cart changes
   function draw() {
     const q = PH.api.quote(PH.cart.get());
     if (!q.items.length) {
@@ -40,6 +42,7 @@
           ${PH.session.customerId() ? "" : '<p class="small muted">You will log in or create an account before checkout.</p>'}
         </aside></div>`;
   }
+  // buttons: + / - quantity, remove item, and "fix" (lower quantities to what is in stock)
   $("#app").addEventListener("click", async (e) => {
     const t = e.target.closest("button"); if (!t) return;
     const c = PH.cart.get(), find = (s) => c.find((x) => x.sku === s);

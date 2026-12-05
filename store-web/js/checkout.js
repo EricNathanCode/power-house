@@ -1,14 +1,16 @@
-/* 05 Checkout in 4 steps (UX rule 2), masks (rule 8), type-to-search city (rule 3), GCash SIMULATED (D8) */
+/* Checkout in 4 steps: Cart -> Delivery -> Payment -> Review. GCash is SIMULATED (no real money). */
 (async () => {
   const { $, esc, money, ico, art, steps, toast, typeahead, maskPhone, maskDigits, modal, errorText, busy } = PH.ui;
   if (!PH.ui.requireLogin()) return;
   const me = await PH.ui.storeHeader();
+  // nothing to check out -> back to the cart
   if (!PH.cart.count()) { location.href = "cart.html"; return; }
 
   const STEPS = ["Cart", "Delivery", "Payment", "Review"];
   const a = me.address || {};
   const st = { step: 1, name: me.name, phone: me.phone || "", street: a.street || "", zip: a.zip || "", city: a.city || "", save: true, pay: "COD" };
 
+  // the order summary on the right side
   const summary = () => {
     const q = PH.api.quote(PH.cart.get());
     return `<aside class="card" style="width:min(400px,100%)"><h3>Order summary</h3>
@@ -20,6 +22,7 @@
 
   const field = (id, label, value, attrs = "", help = "") => `<div class="field" id="f-${id}"><label for="${id}">${label}</label><input id="${id}" value="${esc(value)}" ${attrs}>${help ? `<div class="help">${help}</div>` : ""}<div class="err hidden"></div></div>`;
 
+  // the content of the current step
   function body() {
     if (st.step === 0) {
       const q = PH.api.quote(PH.cart.get());
@@ -48,6 +51,7 @@
       <div class="actions"><button class="btn" data-back>Back to payment</button><button class="btn p grow" id="place">${st.pay === "COD" ? "Place order" : "Pay with GCash (SIMULATED)"} · ${money(q.total)}</button></div>`;
   }
 
+  // draw the page for the current step
   function draw() {
     $("#app").innerHTML = `${PH.ui.hudHead({ eyebrow: `Checkout // step ${st.step + 1} of 4`, title: "Checkout", ghost: "PAY", right: '<a href="cart.html" class="btn sm">← Back to cart</a>' })}
       <div style="max-width:760px;margin-top:14px">${steps(STEPS, st.step)}</div>
@@ -59,6 +63,7 @@
   }
 
   function setErr(id, msg) { const f = $("#f-" + id); f.classList.toggle("bad", !!msg); const e = f.querySelector(".err"); e.textContent = msg || ""; e.classList.toggle("hidden", !msg); }
+  // read and check the delivery form; returns false if something is wrong
   function readDelivery() {
     st.name = $("#name").value.trim(); st.phone = $("#phone").value.trim(); st.street = $("#street").value.trim(); st.zip = $("#zip").value.trim(); st.city = $("#city").value.trim(); st.save = $("#save").checked;
     const digits = st.phone.replace(/\D/g, "");
@@ -75,6 +80,7 @@
     return !bad;
   }
 
+  // Place order: pay with GCash (simulated) if picked, then send the order to the API
   async function place(btn) {
     const lines = PH.cart.get();
     const total = PH.api.quote(lines).total;
@@ -95,6 +101,7 @@
         });
       }
       busy(btn, true, "Placing your order…");
+      // save the address to the account if the box was ticked
       if (st.save) await PH.api.saveAddress({ street: st.street, city: st.city, zip: st.zip });
       const r = await PH.api.placeOrder({ lines, paymentMethod: st.pay, paymentRef, address });
       PH.cart.clear();
@@ -103,10 +110,12 @@
       busy(btn, false);
       if (!e) return; // closed the GCash window
       toast(errorText(e), true);
+      // someone bought the last ones first -> back to the cart to fix the quantity
       if (e.code === "OUT_OF_STOCK") setTimeout(() => (location.href = "cart.html"), 1600);
     }
   }
 
+  // Next / Back / Place order buttons
   $("#app").addEventListener("click", (e) => {
     const t = e.target.closest("button,[data-go]"); if (!t) return;
     if (t.hasAttribute("data-next")) {

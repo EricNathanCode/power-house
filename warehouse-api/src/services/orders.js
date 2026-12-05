@@ -1,13 +1,14 @@
-/* Order rules (System Design · Decisions Log)
-   D6  Placing an order = check stock + save order + deduct stock in ONE transaction (all or nothing)
-   D5  Cancel only before Shipping (Placed or Packing); cancelling returns the stock
-       Staff move the status forward one step at a time */
+/* Order rules
+   - Placing an order = check stock + save order + deduct stock in ONE transaction (all or nothing)
+   - Cancel only before Shipping (Placed or Packing); cancelling returns the stock
+   - Staff move the status forward one step at a time */
 const { prisma } = require("../db");
 const { ApiError, bad, notFound, conflict } = require("../lib/errors");
 const { nextId, logMovement } = require("../lib/ids");
 const check = require("../lib/check");
 const fmt = require("../lib/format");
 
+// shipping is P150, free when the order is P30,000 or more
 const SHIPPING_FEE = 150;
 const FREE_SHIPPING_FROM = 30000;
 const TX = { timeout: 20000, maxWait: 10000 };
@@ -27,6 +28,7 @@ function cleanLines(lines, { allowEmpty = false } = {}) {
   return [...merged].map(([sku, qty]) => ({ sku, qty }));
 }
 
+// shipping fee for a cart total
 const shippingFor = (subtotal) => (subtotal === 0 || subtotal >= FREE_SHIPPING_FROM ? 0 : SHIPPING_FEE);
 
 /* prices always come from the database, never from the browser */
@@ -43,11 +45,14 @@ async function quote(rawLines, db = prisma) {
   return { items, subtotal, shipping, total: subtotal + shipping };
 }
 
+// the main task: a customer places an order
 async function placeOrder(customerId, body) {
   const lines = cleanLines(body.lines);
+  // check the payment method and the delivery address
   const paymentMethod = check.oneOf(body.paymentMethod, "Payment method", ["COD", "GCASH_SIM"]);
   const address = check.text(body.address, "Delivery address", { min: 10, max: 300 });
   let paymentRef = null;
+  // GCash (simulated): the order needs a fake payment reference that wasn't used before
   if (paymentMethod === "GCASH_SIM") {
     paymentRef = String(body.paymentRef || "");
     if (!/^SIM-GC-\d{4,}$/.test(paymentRef)) throw new ApiError(402, "PAYMENT_REQUIRED", "GCash (SIMULATED) payment was not completed.");
@@ -57,6 +62,7 @@ async function placeOrder(customerId, body) {
   return prisma.$transaction(async (tx) => {
     const products = await tx.product.findMany({ where: { sku: { in: lines.map((l) => l.sku) }, archived: false } });
     const bySku = new Map(products.map((p) => [p.sku, p]));
+    // every product in the cart must still exist
     for (const l of lines) if (!bySku.has(l.sku)) throw notFound(`Product ${l.sku} not found.`);
 
     // 1 + 3. check and deduct in the same statement: only succeeds if enough is on the shelf.
@@ -80,11 +86,13 @@ async function placeOrder(customerId, body) {
         history: { create: [{ status: "PLACED", by: customerId }] }
       }
     });
+    // write each sale in the stock log
     for (const l of lines) await logMovement(tx, l.sku, -l.qty, "sale", id);
     return { id, total: subtotal + shipping };
   }, TX);
 }
 
+// one order with its items and history
 async function getOrder(id) {
   const o = await prisma.order.findUnique({ where: { id }, include: fmt.ORDER_INCLUDE });
   if (!o) throw notFound("Order not found.");
@@ -102,6 +110,7 @@ async function cancelOrder(id, who, { asStaff = false } = {}) {
     if (r.count === 0) {
       throw conflict("TOO_LATE", o.status === "CANCELLED" ? "This order is already cancelled." : "This order has already shipped, so it can't be cancelled.");
     }
+    // save who cancelled it, then put the stock back
     await tx.orderHistory.create({ data: { orderId: id, status: "CANCELLED", by: who } });
     for (const it of o.items) {
       await tx.product.update({ where: { sku: it.sku }, data: { stock: { increment: it.qty } } });
@@ -111,6 +120,7 @@ async function cancelOrder(id, who, { asStaff = false } = {}) {
   return fmt.order(await getOrder(id));
 }
 
+// staff move an order to the next step: Placed -> Packing -> Shipping -> Out for Delivery -> Received
 async function setStatus(id, label, staff) {
   const to = fmt.ORDER_CODE[label];
   if (!to) throw bad(`Unknown status "${label}".`);
@@ -118,6 +128,7 @@ async function setStatus(id, label, staff) {
   const from = fmt.ORDER_STEPS.indexOf(o.status);
   if (from < 0) throw conflict("CLOSED", `Order is ${fmt.ORDER_LABEL[o.status]}; it can't change.`);
   const next = fmt.ORDER_STEPS[from + 1];
+  // no skipping steps
   if (to !== next) throw conflict("BAD_STEP", `Next step for ${o.id} is ${next ? fmt.ORDER_LABEL[next] : "none"}.`);
   await prisma.$transaction(async (tx) => {
     const r = await tx.order.updateMany({ where: { id, status: o.status }, data: { status: to } });

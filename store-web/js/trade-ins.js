@@ -1,4 +1,4 @@
-/* 10e My trade-ins: progress at a glance (UI idea 2), accept or decline the offer */
+/* My trade-ins page: the progress of each item, and accept or decline our offer */
 (async () => {
   const { $, esc, money, ico, steps, statusBadge, date, when, dialog, toast, qs, errorText } = PH.ui;
   if (!PH.ui.requireLogin()) return;
@@ -7,6 +7,7 @@
   const fresh = qs("new");
   if (fresh) toast(qs("missing") ? `${fresh} submitted, but ${qs("missing")} photo(s) didn't upload. Bring the item in and we'll check it there.` : `${fresh} submitted. We'll review it soon.`, !!qs("missing"));
 
+  // load my trade-ins and draw them
   async function draw() {
     const list = await PH.api.myTradeIns();
     if (!list.length) {
@@ -31,6 +32,7 @@
         </article>`;
       }).join("")}`;
   }
+  // open a photo, or accept / decline an offer
   $("#app").addEventListener("click", async (e) => {
     const ph = e.target.closest("[data-tphoto]");
     if (ph) { const t = (await PH.api.myTradeIns()).find((x) => x.id === ph.dataset.tphoto); if (t) PH.ui.photoViewer(t.photoSrc, Number(ph.dataset.i) || 0, `${t.id} · ${t.brand} ${t.model}`); return; }

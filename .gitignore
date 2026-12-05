@@ -10,11 +10,6 @@ dist/
 !.vscode/extensions.json
 .DS_Store
 Thumbs.db
-# local tool settings
-.claude/
-
-# design working files (screenshots, direction sheet)
-.taste-skill/
 
 # database backups (customer data and password hashes: never commit)
 backups/

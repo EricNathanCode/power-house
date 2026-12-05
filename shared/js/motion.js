@@ -1,11 +1,11 @@
-/* Power House motion (D30).
-   Weighting: Jakub (polish) for the store, Emil (restraint) for the staff dashboard, a little Jhey for the product showcase.
+/* Power House motion (animations).
+   The store has more movement; the staff dashboard stays calm so it's fast to work in.
    - Scroll reveal: opacity + translateY + blur, once, staggered. Elements already on screen after an action appear instantly
      (staff tables redraw after every click, so they must not re-animate).
    - Ticker: "live from the warehouse" strip moving right to left, never stops (only the reduce-motion setting turns it off).
    - Carousels: native swipe/scroll-snap + arrow buttons + mouse drag.
    - Scroll progress bar + header shadow once you scroll.
-   - Big titles: a yellow colour band sweeps through the letters left to right, once. More HUD motion in style.css "Moving parts (D35)".
+   - Big titles: a yellow colour band sweeps through the letters left to right, once. More animation in style.css ("Moving parts").
    Everything turns off with prefers-reduced-motion. */
 (function () {
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -23,6 +23,7 @@
 
   const waiting = [];
   document.addEventListener("ph:ready", () => waiting.splice(0).forEach((el, i) => setTimeout(() => play(el), 120 + i * 20)));
+  // show one element (adds the "in" class that starts its animation)
   function play(el) {
     if (document.documentElement.classList.contains("ph-loading")) { waiting.push(el); return; }
     el.classList.add("in");
@@ -31,6 +32,7 @@
   }
   function onScreen(el) { const r = el.getBoundingClientRect(); return r.top < innerHeight * 0.92 && r.bottom > 0; }
 
+  // find the elements that should fade in when you scroll to them
   function scan(root) {
     if (calm() || !io) return;
     const initial = performance.now() - bootAt < 1500; // first paint of the page
@@ -137,12 +139,14 @@
       { duration: 620, easing: "cubic-bezier(.65,0,.35,1)" }).onfinish = () => chip.remove();
   });
 
+  // turn on all the effects inside one part of the page
   function enhance(root) {
     root.querySelectorAll(".marquee").forEach(ticker);
     root.querySelectorAll(".carousel").forEach(carousel);
     titles(root);
     scan(root);
   }
+  // when a page draws new content (e.g. after a click), add the effects to it too
   const mo = new MutationObserver((list) => {
     const roots = new Set();
     for (const m of list) m.addedNodes.forEach((n) => { if (n.nodeType === 1) roots.add(n.parentElement || n); });

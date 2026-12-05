@@ -1,9 +1,11 @@
-/* Staff Portal: one dashboard with tabs (D12).
+/* Staff Portal: one dashboard with tabs.
    Overview · Orders · Inventory · Low stock · Reorders · Trade-ins · Stock log  */
 (async () => {
   const { $, $$, esc, money, ico, art, badge, statusBadge, donut, when, date, toast, dialog, modal, errorText, busy, theme, shrinkPhoto } = PH.ui;
+  // not logged in as staff -> go to the staff login
   if (!PH.session.staff()) { location.href = "login.html"; return; }
   const staff = PH.session.staff();
+  // the tabs at the top: [address, name]
   const TABS = [["overview", "Overview"], ["orders", "Orders"], ["inventory", "Inventory"], ["low-stock", "Low stock"], ["reorders", "Reorders"], ["trade-ins", "Trade-ins"], ["stock-log", "Stock log"]];
   const S = PH.api.STATUSES;
   const CAT = { part: "PC Parts", accessory: "Accessories", prebuilt: "Prebuilt" };
@@ -22,6 +24,7 @@
   // last known to-do counts are drawn right away; badges() refreshes them after every page change
   const tabBadge = (id) => { const n = lastCounts && lastCounts[id]; return n ? `<span class="tbadge">${n > 99 ? "99+" : n}</span>` : ""; };
   const tabsHtml = (on) => `<nav class="tabs" aria-label="Dashboard sections">${TABS.map(([id, l]) => `<a class="tab ${id === on ? "on" : ""}" href="#${id}" ${id === on ? 'aria-current="page"' : ""}>${l}${tabBadge(id)}</a>`).join("")}</nav>`;
+  // the number tiles at the top of the Overview
   async function kpis() {
     const [orders, inv, trades] = await Promise.all([PH.api.allOrders(), PH.api.inventory(), PH.api.allTradeIns()]);
     const today = new Date().toDateString();
@@ -32,13 +35,16 @@
       <div class="card kpi"><div class="muted">Trade-ins to review</div><div class="n">${trades.filter((t) => t.status === "Under review").length}</div></div></div>`;
   }
   const page = (title, tab, inner, withKpis = false) => `<h2>${title}</h2>${tabsHtml(tab)}${withKpis ? "<div id='kpis'></div>" : ""}${inner}`;
+  // a small bar showing stock compared with the target
   const stockBar = (p) => {
     const target = p.targetStock || Math.max(p.lowStockLevel * 3, p.stock, 1);
     const pct = Math.min(100, (p.stock / target) * 100), mark = Math.min(100, (p.lowStockLevel / target) * 100);
     const col = p.stock <= 0 ? "#B4173A" : p.low ? "#D97706" : "#F5C800";
     return `<div class="stockbar" title="Stock ${p.stock}, low level ${p.lowStockLevel}, target ${target}"><div class="track"><div class="fillbar" style="width:${pct}%;background:${col}"></div>${p.lowStockLevel ? `<div class="mark" style="left:${mark}%"></div>` : ""}</div><span class="stocknum"><b>${p.stock}</b><span class="small muted">${p.stock > target ? `target ${target} · ${p.stock - target} over` : p.stock === target ? `target ${target} · full` : `target ${target} · ${target - p.stock} to go`}</span></span></div>`; // e.g. 13 · target 9 · 4 over
   };
+  // the stock badge: Hidden, Sold out, Low or In stock
   const invBadge = (p) => p.archived ? badge("gray", "Hidden") : p.stock <= 0 ? badge("out", "Sold out") : p.low ? badge("low", p.stock === p.lowStockLevel ? "At low level" : "Low") : p.condition === "used" ? badge("used", "Used") : badge("ok", "In stock");
+  // one row of the stock log
   const moveRow = (m, products) => {
     const p = products.find((x) => x.sku === m.sku);
     return `<div class="row keep center" style="gap:14px;padding:11px 0;border-bottom:1px solid var(--line)"><b style="width:52px;font:700 18px var(--font-head);color:${m.change > 0 ? "var(--action-ink)" : "var(--danger)"}">${m.change > 0 ? "+" : "−"}${Math.abs(m.change)}</b>
@@ -46,7 +52,9 @@
   };
 
   /* ---------- tabs ---------- */
+  // one function per tab; each one loads its data from the API and returns the page HTML
   const views = {
+    // Overview: to-do tiles, stock chart and recent activity
     async overview() {
       const [orders, all, trades, pos, moves] = await Promise.all([PH.api.allOrders(), PH.api.inventory(), PH.api.allTradeIns(), PH.api.purchaseOrders(), PH.api.stockMovements()]);
       const inv = all.filter((p) => !p.archived); // hidden products are not sold any more
@@ -87,6 +95,7 @@
         </div>`;
     },
 
+    // Orders: every customer order, with filters and the next-step button
     async orders() {
       const orders = await PH.api.allOrders();
       const filters = ["Open", "All", ...S, "Cancelled"];
@@ -107,6 +116,7 @@
         <p class="small muted">Status moves one step at a time: ${S.join(" → ")}. Cancel is only possible before Shipping, and it puts the stock back.</p>`, true);
     },
 
+    // Inventory: all products (most urgent first), add / edit / restock / delete
     async inventory() {
       const inv = await PH.api.inventory();
       const hidden = inv.filter((p) => p.archived);
@@ -131,6 +141,7 @@
         <p class="small muted">${st.invCat === "hidden" ? "Hidden products are not on the store. They were in past orders, reorders or trade-ins, so they are kept for those records." : `Showing ${list.length} of ${inv.length - hidden.length} SKUs · most urgent first · target = how many you want after a restock (empty = 3 × low level)`}</p>`;
     },
 
+    // Low stock: products at or below their low level, with a suggested reorder
     async "low-stock"() {
       const [low, set] = await Promise.all([PH.api.lowStock(), PH.api.settings()]);
       return page("Low stock", "low-stock", `
@@ -145,6 +156,7 @@
         <div class="note" style="margin-top:18px">Suggested order = the larger of the supplier minimum and (target stock − current stock). Staff can change it before approving. The order goes to the fictional supplier (SIMULATED).</div>`);
     },
 
+    // Reorders: purchase orders to the SIMULATED supplier, and the supplier on/off switch
     async reorders() {
       const [pos, set, inv] = await Promise.all([PH.api.purchaseOrders(), PH.api.settings(), PH.api.inventory()]);
       return page("Reorders", "reorders", `
@@ -159,6 +171,7 @@
         <p class="small muted">Supplier status flow: Confirmed → Shipped → Delivered. Delivery adds the quantity to our stock and logs it in the Stock log. Turn the supplier off to test the "supplier unavailable" case.</p>`);
     },
 
+    // Trade-ins: items customers want to sell us; send an offer or decline
     async "trade-ins"() {
       const all = await PH.api.allTradeIns();
       const list = all.filter(TRADE_FILTERS[st.tradeFilter]);
@@ -183,6 +196,7 @@
         <p class="small muted">Flow: Under review → Offer sent → Accepted (customer) → Received → In stock (as a used item with its own SKU). Suggested offer: Like new 60%, Good 45%, Fair 30% of our retail price.</p>`);
     },
 
+    // Stock log: every stock change (sale, cancel, delivery, trade-in, restock)
     async "stock-log"() {
       const [moves, pos, inv, set] = await Promise.all([PH.api.stockMovements(), PH.api.purchaseOrders(), PH.api.inventory(), PH.api.settings()]);
       const incoming = pos.filter((p) => p.status !== "DELIVERED");
@@ -210,6 +224,7 @@
     }
   };
 
+  // show the tab from the address bar (#orders, #inventory, ...)
   async function route() {
     const tab = (location.hash.slice(1) || "overview").split("?")[0];
     const view = views[tab] || views.overview;
@@ -264,6 +279,7 @@
     : `<div class="small muted nowrap">${t.photos ? `${t.photos} sample photos (no files)` : "No photos · check at the counter"}</div>`;
 
   /* ---------- modals ---------- */
+  // Add / Edit product pop-up (name, price, photo, specs, low level, target)
   function productForm(p) {
     if (document.querySelector(".overlay")) return; // already open (e.g. a double click)
     const isNew = !p;
@@ -297,6 +313,7 @@
       let photo = null;
       const prev = o.querySelector("#f-prev"), rm = o.querySelector("#f-photo-rm"), box = o.querySelector("#f-err");
       const showErr = (m) => { box.textContent = m; box.classList.toggle("hidden", !m); };
+      // a photo was picked: check it, make it smaller, show a preview
       async function pick(file) {
         if (!file) return;
         if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { showErr("Use a JPG, PNG or WebP photo."); return; }
@@ -431,6 +448,7 @@
       });
     });
   }
+  // Restock pop-up: add stock by hand (count fix or a local purchase)
   function restockForm(p) {
     modal(`<h2>Restock</h2><p class="muted">${esc(p.name)} · now ${p.stock} in stock</p><form id="rf" novalidate>
       <div class="field" style="margin-top:18px"><label for="r-qty">Units to add</label><input id="r-qty" type="number" min="1" value="1"><div class="help">For a count fix or a local purchase. Supplier orders go through Low stock.</div></div>
@@ -447,6 +465,7 @@
   $("#app").addEventListener("click", async (e) => {
     const t = e.target.closest("button,[data-newproduct]"); if (!t) return;
     const d = t.dataset;
+    // run(): do one API call, show a message, then redraw the tab
     const run = async (fn, ok) => { busy(t, true, "…"); try { await fn(); if (ok) toast(ok); await refresh(); } catch (x) { busy(t, false); toast(errorText(x), true); } };
     if (d.newproduct !== undefined) { e.preventDefault(); location.hash = "inventory"; setTimeout(() => productForm(null), 300); return; }
     if (d.ofilter) { st.orderFilter = d.ofilter; refresh(); }
@@ -469,11 +488,13 @@
     if (d.reason) { st.logReason = d.reason; refresh(); }
     if (d.tfilter) { st.tradeFilter = d.tfilter; refresh(); }
   });
+  // search boxes (wait a moment after typing before searching)
   $("#app").addEventListener("input", (e) => {
     if (e.target.id === "oq") { st.orderQ = e.target.value; clearTimeout(e.target._t); e.target._t = setTimeout(async () => { await refresh(); const i = $("#oq"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 250); }
     if (e.target.id === "iq") { st.invQ = e.target.value; clearTimeout(e.target._t); e.target._t = setTimeout(async () => { await refresh(); const i = $("#iq"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 250); }
     if (e.target.dataset.qty) { const c = $(`[data-cost="${e.target.dataset.qty}"]`); if (c) c.textContent = money((Number(e.target.value) || 0) * Number(e.target.dataset.unit)); }
   });
+  // the Supplier online switch (SIMULATED outage for testing)
   $("#app").addEventListener("change", async (e) => { if (e.target.id === "sup") { await PH.api.setSupplierOnline(e.target.checked); toast(e.target.checked ? "Supplier back online (simulated)" : "Supplier switched off (simulated outage)"); refresh(); } });
   window.addEventListener("hashchange", route);
   route();

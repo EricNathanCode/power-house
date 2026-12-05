@@ -20,23 +20,29 @@ const DUMMY_HASH = bcrypt.hashSync("not-a-real-password-1", 10);
 
 /* POST /api/auth/signup  { name, email, password, phone } */
 r.post("/auth/signup", route(async (req, res) => {
+  // check every field first
   const name = check.text(req.body.name, "Name", { min: 2, max: 80 });
   const email = check.email(req.body.email);
   const password = check.password(req.body.password);
   const phone = check.phone(req.body.phone);
+  // one account per email
   if (await prisma.customer.findUnique({ where: { email } })) throw conflict("EMAIL_TAKEN", "That email already has an account. Log in instead.");
+  // we only save the hashed password, never the real one
   const passwordHash = await bcrypt.hash(password, 10);
   let id;
   try {
     id = await prisma.$transaction(async (tx) => {
+      // give the new customer the next number, e.g. CUST-005
       const newId = await nextId(tx, "CUST");
       await tx.customer.create({ data: { id: newId, name, email, passwordHash, phone } });
       return newId;
     });
   } catch (e) {
+    // P2002 = someone used the same email at the same moment
     if (e.code === "P2002") throw conflict("EMAIL_TAKEN", "That email already has an account. Log in instead.");
     throw e;
   }
+  // log the new customer in right away
   req.session.customerId = id;
   await regenerate(req);
   res.status(201).json({ id, name });
@@ -46,7 +52,9 @@ r.post("/auth/signup", route(async (req, res) => {
 r.post("/auth/login", route(async (req, res) => {
   const email = String(req.body.email || "").trim().toLowerCase();
   const c = email ? await prisma.customer.findUnique({ where: { email } }) : null;
+  // compare the typed password with the saved hash
   const ok = await bcrypt.compare(String(req.body.password || ""), c ? c.passwordHash : DUMMY_HASH);
+  // same message for a wrong email or a wrong password, so nobody can guess which emails exist
   if (!c || !ok) throw new ApiError(401, "BAD_LOGIN", "Wrong email or password. Try again.");
   req.session.customerId = c.id;
   await regenerate(req);
@@ -71,6 +79,7 @@ r.put("/me", requireCustomer, route(async (req, res) => {
   const id = req.session.customerId;
   const data = { name: check.text(req.body.name, "Name", { min: 2, max: 80 }), email: check.email(req.body.email), phone: check.phone(req.body.phone) };
   const other = await prisma.customer.findUnique({ where: { email: data.email } });
+  // the new email can't belong to someone else
   if (other && other.id !== id) throw conflict("EMAIL_TAKEN", "Another account already uses that email.");
   await prisma.customer.update({ where: { id }, data });
   res.json(true);
@@ -99,7 +108,9 @@ r.put("/me/password", requireCustomer, route(async (req, res) => {
 /* POST /api/payments/gcash-sim  { amount, outcome: "pay" | "fail" }   SIMULATED: no real money, no real GCash */
 r.post("/payments/gcash-sim", requireCustomer, route(async (req, res) => {
   const amount = check.int(req.body.amount, "Amount", { min: 1, max: 10_000_000 });
+  // the customer pressed Fail on the fake GCash screen
   if (req.body.outcome !== "pay") throw new ApiError(402, "PAYMENT_FAILED", "GCash payment failed (simulated). Your order was not placed and no stock was taken.");
+  // fake payment reference, e.g. SIM-GC-0002
   const ref = "SIM-" + (await prisma.$transaction((tx) => nextId(tx, "GC")));
   res.json({ ref, amount, simulated: true });
 }));
@@ -119,6 +130,7 @@ r.get("/me/orders", requireCustomer, route(async (req, res) => {
 r.get("/orders/:id", route(async (req, res) => {
   if (!req.session.customerId && !req.session.staff) throw new ApiError(401, "LOGIN_REQUIRED", "Please log in first.");
   const o = await orders.getOrder(req.params.id);
+  // customers can only open their own orders
   if (o.customerId !== req.session.customerId && !req.session.staff) throw new ApiError(403, "FORBIDDEN", "This order belongs to another account.");
   res.json(fmt.order(o));
 }));

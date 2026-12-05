@@ -2,6 +2,7 @@
    Each function returns the cleaned value or throws a 400 error with a message people can read. */
 const { bad } = require("./errors");
 
+// text: trim it and check the length
 function text(v, label, { min = 1, max = 200 } = {}) {
   const s = typeof v === "string" ? v.trim() : "";
   if (s.length < min) throw bad(min > 1 ? `${label}: at least ${min} characters.` : `Enter ${label.toLowerCase()}.`, { field: label });
@@ -9,6 +10,7 @@ function text(v, label, { min = 1, max = 200 } = {}) {
   return s;
 }
 
+// a whole number between min and max
 function int(v, label, { min = 0, max = 10_000_000 } = {}) {
   const n = typeof v === "string" && v.trim() !== "" ? Number(v) : v;
   if (!Number.isInteger(n)) throw bad(`${label} must be a whole number.`, { field: label });
@@ -30,6 +32,7 @@ function specs(v) {
   return rows;
 }
 
+// email must look like name@example.com
 function email(v) {
   const s = text(v, "Email", { max: 120 }).toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)) throw bad("Enter an email like name@example.com.", { field: "Email" });
@@ -44,6 +47,7 @@ function phone(v) {
   return `${d.slice(0, 4)} ${d.slice(4, 7)} ${d.slice(7)}`;
 }
 
+// password: at least 8 characters with one number
 function password(v, label = "Password") {
   const s = typeof v === "string" ? v : "";
   if (s.length < 8 || !/\d/.test(s)) throw bad("Use at least 8 characters with one number.", { field: label });
@@ -51,17 +55,20 @@ function password(v, label = "Password") {
   return s;
 }
 
+// ZIP code: exactly 4 digits
 function zip(v) {
   const s = String(v || "").trim();
   if (!/^\d{4}$/.test(s)) throw bad("ZIP codes have 4 digits.", { field: "ZIP" });
   return s;
 }
 
+// the value must be one from the allowed list
 function oneOf(v, label, allowed) {
   if (!allowed.includes(v)) throw bad(`${label} must be one of: ${allowed.join(", ")}.`, { field: label });
   return v;
 }
 
+// SKU = the product code, e.g. RAM-DDR4-16GB
 const sku = (v) => {
   const s = String(v || "").trim().toUpperCase();
   if (!/^[A-Z0-9-]{4,40}$/.test(s)) throw bad("SKU: at least 4 capital letters, numbers or dashes.", { field: "SKU" });

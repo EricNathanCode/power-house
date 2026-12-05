@@ -1,14 +1,17 @@
-/* 03 Product detail: quantity limited to what's in stock */
+/* Product page: photo, specs, price. The quantity can't go above what's in stock. */
 (async () => {
   const { $, esc, qs, money, ico, art, stockBadge, productRow, toast } = PH.ui;
   await PH.ui.storeHeader();
   let p;
+  // load the product from the ?sku= in the address
   try { p = await PH.api.getProduct(qs("sku")); }
   catch (e) { $("#app").innerHTML = `<div class="card" style="text-align:center;padding:40px"><h2>Product not found</h2><p class="muted">It may have been removed.</p><a class="btn p" href="products.html">Browse products</a></div>`; PH.ui.storeFooter(); return; }
   document.title = p.name + " · Power House";
   const catName = { part: "PC Parts", accessory: "Accessories", prebuilt: "Prebuilt PCs" }[p.category];
+  // "You may also need": other products from the same category
   const related = (await PH.api.listProducts({ category: p.category })).filter((x) => x.sku !== p.sku).sort((a, b) => (b.type === p.type) - (a.type === p.type)).slice(0, 8);
   const inCart = () => (PH.cart.get().find((x) => x.sku === p.sku) || {}).qty || 0;
+  // how many more you can add = stock minus what's already in your cart
   const maxQty = () => Math.max(0, p.stock - inCart());
   let qty = Math.min(1, maxQty());
 
@@ -32,6 +35,7 @@
     </div>
     ${related.length ? `<section class="carousel" aria-label="You may also need"><div class="head"><h3>You may also need</h3><div class="arrows"><button class="btn icon sm" data-prev aria-label="Previous products">${ico("chev", 18).replace("<svg", '<svg style="transform:rotate(180deg)"')}</button><button class="btn icon sm" data-next aria-label="More products">${ico("chev", 18)}</button></div></div><div class="track">${related.map(PH.ui.productCard).join("")}</div></section>` : ""}`;
 
+  // keep the quantity between 1 and the max, and update the buttons
   function sync() {
     const m = maxQty();
     if (qty > m) qty = m;
@@ -45,7 +49,7 @@
   const tick = (dir) => { const q = $("#qty"); q.classList.remove("tick-up", "tick-down"); void q.offsetWidth; q.classList.add(dir > 0 ? "tick-up" : "tick-down"); };
   $("#minus").onclick = () => { qty--; sync(); tick(-1); };
   $("#plus").onclick = () => { qty++; sync(); tick(1); };
-  // press and hold (D36); a plain click while logged out opens the log-in dialog (shared handler in ui.js)
+  // press and hold to add to cart; a plain click while logged out opens the log-in dialog (shared handler in ui.js)
   $("#add").addEventListener("hold:done", () => { PH.cart.add(p.sku, qty); PH.ui.holdResult($("#add"), true); toast(`Added ${qty} × ${p.name} to your cart`); qty = 1; sync(); });
   $("#buy").onclick = async () => { if (await PH.ui.needLogin()) return; PH.cart.add(p.sku, qty); location.href = "checkout.html"; }; // Buy now = add + go straight to checkout
   document.addEventListener("cart:change", sync);

@@ -1,6 +1,7 @@
 /* Power House sample data (SAMPLE DATA ONLY: no real people, prices are made up).
-   This is the starting state of the mock warehouse database. The mock API copies it into
-   localStorage on first load; "Reset demo data" puts it back. */
+   PH.SEED is the sample data from our first version, when the website ran without a server.
+   The website now gets everything from the API. PH.CITIES and PH.PART_TYPES at the bottom are still
+   used by the type-to-search fields in the forms. */
 window.PH = window.PH || {};
 
 PH.SEED = {

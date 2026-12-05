@@ -1,6 +1,7 @@
-/* 11 My Account: personal greeting, compact rows, settings incl. dark mode (UI ideas 1, 5, 6) */
+/* My Account page: greeting, recent orders, profile, address, password and settings (dark mode) */
 (async () => {
   const { $, esc, money, ico, art, statusBadge, date, theme, toast } = PH.ui;
+  // this page needs a logged-in customer
   if (!PH.ui.requireLogin()) return;
   const me = await PH.ui.storeHeader();
   const [orders, trades] = await Promise.all([PH.api.myOrders(), PH.api.myTradeIns()]);
@@ -11,6 +12,7 @@
   const trade = trades.find((t) => t.status === "Offer sent") || trades[0];
   const step = latest ? PH.api.STATUSES.indexOf(latest.status) : -1;
   const sms = localStorage.getItem("ph_sms") !== "off";
+  // picture for an order = the picture of its first item
   const firstArt = (o) => { const p = PH.api.quote([{ sku: o.items[0].sku, qty: 1 }]).items[0]; return p ? p.art : "box"; };
 
   $("#app").innerHTML = `${PH.ui.hudHead({ eyebrow: `Account // ${esc(me.id)}`, title: "My account", ghost: "PROFILE" })}<div class="row start stack-md" style="gap:32px">
@@ -43,13 +45,16 @@
       </div>
     </div></div>`;
 
+  // settings switches
   $("#dark").addEventListener("change", (e) => { theme.set(e.target.checked ? "dark" : "light"); toast(e.target.checked ? "Dark mode on" : "Dark mode off"); });
   $("#sms").addEventListener("change", (e) => localStorage.setItem("ph_sms", e.target.checked ? "on" : "off"));
   $("#logout").addEventListener("click", () => { PH.session.logout(); location.href = "index.html"; });
 
   /* ---------- edit forms (profile, address, password) ---------- */
+  // F() = one form field (label, input, error text)
   const F = (id, label, value = "", attrs = "", help = "") => `<div class="field" id="f-${id}"><label for="${id}">${label}</label><input id="${id}" value="${esc(value)}" ${attrs}>${help ? `<div class="help">${help}</div>` : ""}<div class="err hidden"></div></div>`;
   const setErr = (o, id, msg) => { const f = o.querySelector("#f-" + id); if (!f) return; f.classList.toggle("bad", !!msg); const e = f.querySelector(".err"); e.textContent = msg || ""; e.classList.toggle("hidden", !msg); };
+  // opens an edit form in a pop-up; Save checks the fields, sends them to the API, then reloads
   const form = (title, body, saveLabel, onSave, onMount) => PH.ui.modal(`<div class="hud-eyebrow">Account // edit</div><h2 class="bracket" style="margin:8px 0 18px">${title}</h2><form novalidate>${body}<div class="actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn p grow">${saveLabel}</button></div></form>`, (o, close) => {
     if (onMount) onMount(o);
     o.querySelector("form").addEventListener("submit", async (e) => {
@@ -60,6 +65,7 @@
     });
   });
 
+  // edit name, email and phone
   $("#edit-profile").addEventListener("click", () => form("Edit profile",
     F("p-name", "Full name", me.name, 'autocomplete="name"') + F("p-email", "Email", me.email, 'type="email" autocomplete="email"') + F("p-phone", "Mobile number (optional)", me.phone || "", 'type="tel"', "11 digits, starts with 09"),
     "Save changes",
@@ -73,6 +79,7 @@
     },
     (o) => PH.ui.digitBoxes(o.querySelector("#p-phone"), [4, 3, 4], "Mobile number")));
 
+  // edit the saved delivery address
   $("#edit-address").addEventListener("click", () => { const a = me.address || {}; form("Saved address",
     F("a-street", "House no. and street", a.street || "", 'autocomplete="address-line1"') + `<div class="field" id="f-a-city" style="position:relative"><label for="a-city">City or municipality <span class="small muted" style="font-weight:600">· type to search or scroll</span></label><input id="a-city" value="${esc(a.city || "")}" placeholder="Start typing, e.g. Ind"><div class="err hidden"></div></div>` + F("a-zip", "ZIP code", a.zip || "", "", "4 digits"),
     "Save address",
@@ -86,6 +93,7 @@
     },
     (o) => { PH.ui.typeahead(o.querySelector("#a-city"), () => PH.CITIES, () => {}); PH.ui.digitBoxes(o.querySelector("#a-zip"), [4], "ZIP code"); }); });
 
+  // change password (needs the current one)
   $("#change-pw").addEventListener("click", () => form("Change password",
     F("c-old", "Current password", "", 'type="password" autocomplete="current-password"') + F("c-new", "New password", "", 'type="password" autocomplete="new-password"', "At least 8 characters, with one number") + F("c-new2", "Confirm new password", "", 'type="password" autocomplete="new-password"'),
     "Change password",

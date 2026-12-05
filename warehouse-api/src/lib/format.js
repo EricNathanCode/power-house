@@ -1,14 +1,16 @@
 /* Database rows -> the JSON the website already understands (same shapes as the mock in shared/js/api.js).
    The database uses fixed codes (OUT_FOR_DELIVERY); people see labels ("Out for Delivery"). */
 
+// order status codes in the database -> the words people see
 const ORDER_LABEL = { PLACED: "Placed", PACKING: "Packing", SHIPPING: "Shipping", OUT_FOR_DELIVERY: "Out for Delivery", RECEIVED: "Received", CANCELLED: "Cancelled" };
 const ORDER_CODE = Object.fromEntries(Object.entries(ORDER_LABEL).map(([k, v]) => [v, k]));
 const ORDER_STEPS = ["PLACED", "PACKING", "SHIPPING", "OUT_FOR_DELIVERY", "RECEIVED"]; // forward one step at a time
 
+// same idea for trade-ins and item condition
 const TRADE_LABEL = { UNDER_REVIEW: "Under review", OFFER_SENT: "Offer sent", ACCEPTED: "Accepted", DECLINED: "Declined", REJECTED: "Rejected", RECEIVED: "Received", IN_STOCK: "In stock" };
 const CONDITION_LABEL = { LIKE_NEW: "Like new", GOOD: "Good", FAIR: "Fair" };
 const CONDITION_CODE = Object.fromEntries(Object.entries(CONDITION_LABEL).map(([k, v]) => [v, k]));
-const OFFER_PCT = { LIKE_NEW: 0.6, GOOD: 0.45, FAIR: 0.3 }; // D11
+const OFFER_PCT = { LIKE_NEW: 0.6, GOOD: 0.45, FAIR: 0.3 }; // suggested trade-in offer = this % of our price for that kind of item
 const TRADE_CATEGORY_LABEL = { part: "PC Parts", accessory: "Accessories", prebuilt: "Prebuilt PC" };
 const TRADE_CATEGORY_CODE = Object.fromEntries(Object.entries(TRADE_CATEGORY_LABEL).map(([k, v]) => [v, k]));
 
@@ -23,6 +25,7 @@ const autoTarget = (low) => Math.max(low * 3, low + 1);
 const targetStock = (p) => (p.targetLevel ?? autoTarget(p.lowStockLevel));
 const isLow = (p) => p.lowStockLevel > 0 && p.stock <= p.lowStockLevel;
 
+// the functions below turn one database row into the JSON the website uses
 const product = (p) => ({
   sku: p.sku, name: p.name, category: p.category, type: p.type, price: p.price, stock: p.stock,
   lowStockLevel: p.lowStockLevel, condition: p.condition, art: p.art,

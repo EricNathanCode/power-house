@@ -1,7 +1,9 @@
 /* Power House shared UI helpers: icons, product drawings, header/footer, badges, toasts, dialogs. */
 (function () {
+  // short helpers: find elements, escape text, format money and dates
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+  // esc() makes text safe to put in HTML (stops script injection)
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const money = (n) => "₱" + Number(n || 0).toLocaleString("en-PH", { maximumFractionDigits: 0 });
   const date = (iso) => new Date(iso).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" });
@@ -14,6 +16,7 @@
   };
   const qs = (k) => new URLSearchParams(location.search).get(k);
 
+  // the line icons used everywhere (SVG paths)
   const ICONS = {
     search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
     user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
@@ -106,7 +109,7 @@
   /* who cancelled an order: the last history entry says it */
   const cancelledBy = (o) => { const h = o.history[o.history.length - 1]; return h && String(h.by).startsWith("CUST") ? "by the customer" : "by staff"; };
 
-  /* step bar (UX rule 2) */
+  /* step bar: shows where you are (e.g. checkout step 2 of 4) */
   function steps(names, cur) {
     return `<div class="steps" role="list" aria-label="Progress: step ${cur + 1} of ${names.length}">${names.map((n, i) => {
       const cls = i < cur ? "done" : i === cur ? "cur" : "todo";
@@ -116,6 +119,7 @@
   function vsteps(list) { // [{label, sub, state:'done'|'cur'|'todo'}]
     return `<div class="vsteps">${list.map((s, i) => `<div class="vstep"><div class="rail"><div class="dot ${s.state}">${s.state === "done" ? ico("check", 15) : ""}</div>${i < list.length - 1 ? `<div class="line ${s.state === "done" ? "done" : ""}"></div>` : ""}</div><div><b style="${s.state === "todo" ? "color:var(--faint)" : ""}">${esc(s.label)}</b><div class="small muted">${esc(s.sub || "")}</div></div></div>`).join("")}</div>`;
   }
+  // donut chart for the staff overview
   function donut(parts, size = 170, sw = 20, center = "", sub = "") {
     const r = (size - sw) / 2, c = 2 * Math.PI * r, total = parts.reduce((s, p) => s + p[0], 0) || 1;
     let off = 0;
@@ -123,7 +127,7 @@
     return `<div style="position:relative;width:${size}px;height:${size}px;flex-shrink:0"><svg class="donut-svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--line)" stroke-width="${sw}"/>${segs}</svg><div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center"><b style="font:700 ${Math.round(size / 6)}px var(--font-head)">${center}</b><span class="small muted">${sub}</span></div></div>`;
   }
 
-  /* toasts + confirm dialog (UX rule 1: buttons say the action) */
+  /* toasts (small pop-up messages) + confirm dialog. The buttons say the action, e.g. "Cancel order" */
   function toast(msg, bad = false) {
     let box = $(".toasts");
     if (!box) { box = document.createElement("div"); box.className = "toasts"; box.setAttribute("aria-live", "polite"); document.body.appendChild(box); }
@@ -145,6 +149,7 @@
       document.addEventListener("keydown", key); document.body.appendChild(o); $("[data-ok]", o).focus();
     });
   }
+  // a pop-up window with a form inside; Esc closes it
   function modal(innerHtml, onMount, onClose) {
     const o = document.createElement("div"); o.className = "overlay";
     o.innerHTML = `<div class="card modal" role="dialog" aria-modal="true" style="padding:30px">${innerHtml}</div>`;
@@ -188,7 +193,7 @@
     return close;
   }
 
-  /* type-to-search list (UX rule 3): attach to an input, give it a list of strings */
+  /* type-to-search list: attach to an input, give it a list of strings */
   function typeahead(input, getList, onPick, opts = {}) {
     const enterPicksFirst = opts.enterPicksFirst !== false;
     const box = document.createElement("div"); box.className = "dd hidden"; box.setAttribute("role", "listbox");
@@ -215,7 +220,7 @@
     });
   }
 
-  /* input masks (UX rule 8) */
+  /* input masks: only allow the right characters while typing */
   function maskPhone(input) {
     input.addEventListener("input", () => {
       const d = input.value.replace(/\D/g, "").slice(0, 11);
@@ -227,7 +232,7 @@
     input.addEventListener("input", () => { const d = input.value.replace(/\D/g, "").slice(0, 7); input.value = d ? Number(d).toLocaleString("en-PH") : ""; });
   }
 
-  /* digit boxes (2026-11-07 v2): one cell per digit, but each group is ONE joined box split into cells
+  /* digit boxes: one cell per digit, but each group is ONE joined box split into cells
      ([0|9|1|7] – [1|2|3] – [4|5|6|7]), empty cells show a faint dot, the group being typed in lights up,
      and a check appears when complete. The real value lives in the original (now hidden) input. */
   function digitBoxes(input, groups = [4, 3, 4], label = "Mobile number") {
@@ -280,14 +285,14 @@
 
   const moneyValue = (input) => Number(String(input.value).replace(/\D/g, "")) || 0;
 
-  /* theme (dark mode, UI idea 1) */
+  /* theme: dark mode on/off, remembered in the browser */
   const theme = {
     get: () => localStorage.getItem("ph_theme") || "dark",
     set: (t) => { localStorage.setItem("ph_theme", t); document.documentElement.dataset.theme = t; }
   };
   document.documentElement.dataset.theme = theme.get();
 
-  /* phones: every table turns into a stack of cards; each cell gets its column name as a label (2026-11-07) */
+  /* phones: every table turns into a stack of cards; each cell gets its column name as a label */
   function labelTables(root = document) {
     root.querySelectorAll("table").forEach((t) => {
       const heads = [...t.querySelectorAll("thead th")].map((th) => th.dataset.label ?? th.textContent.trim()); // data-label = shorter name for phones
@@ -306,7 +311,7 @@
 
   /* ---------- store header / footer ---------- */
   const page0 = () => location.pathname.split("/").pop() || "index.html";
-  /* account button (2026-11-07): initials box + name, opens a small menu */
+  /* account button: initials box + name, opens a small menu */
   const initials = (n) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
   const shortName = (n) => { const [f, l] = n.split(/\s+/); return l ? `${f} ${l[0]}.` : f; };
   const acctButton = (me) => `<div class="acct hide-sm">
@@ -341,6 +346,7 @@
   }
 
   const CRED = 'Category photos: Power House group. Login photos: Jacek Halicki, Colin (CC BY-SA 4.0, Wikimedia Commons). Sample data only.';
+  // draws the top bar (logo, search, links, cart) and the bottom tab bar on phones
   async function storeHeader(active = "") {
     const me = await PH.api.me();
     const a = (href, label) => `<a href="${href}" class="${active === label ? "on" : ""}">${label}</a>`;
@@ -368,6 +374,7 @@
     }
     return me;
   }
+  // draws the footer
   function storeFooter() {
     document.body.insertAdjacentHTML("beforeend", `<footer class="foot"><b>Power House</b><span>COD · GCash (SIMULATED) · <a href="../staff-dashboard/login.html">Staff Portal</a></span></footer>`);
   }
@@ -386,21 +393,24 @@
       if (app && /^\s*Loading/.test(app.textContent)) app.innerHTML = `<div class="card" style="text-align:center;padding:40px;max-width:560px;margin:24px auto"><span class="circ lg" style="margin:0 auto">${ico("alert", 26)}</span><h3 style="margin-top:14px">This page can't load right now</h3><p class="muted">Nothing was changed or lost. Try again in a minute.</p><button type="button" class="btn p" onclick="location.reload()">Try again</button></div>`;
     }, 1500);
   });
+  // pages that need an account send you to the login page first
   function requireLogin() {
     if (!PH.session.customerId()) { location.href = "login.html?next=" + encodeURIComponent(location.pathname.split("/").pop() + location.search); return false; }
     return true;
   }
+  // the message to show for an error
   function errorText(e) { return e && e.message ? e.message : "Something went wrong. Try again."; }
+  // disable a button and show "Saving..." while we wait for the server
   function busy(btn, on, label) {
     if (on) { btn.dataset.label = btn.innerHTML; btn.disabled = true; btn.innerHTML = label || "Working…"; }
     else { btn.disabled = false; if (btn.dataset.label) btn.innerHTML = btn.dataset.label; }
   }
 
-  /* Power House logo (D33): a roof line with a lightning bolt under it + POWER + yellow HOUSE tag */
+  /* Power House logo: a roof line with a lightning bolt under it + POWER + yellow HOUSE tag */
   const LOGO_MARK = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" aria-hidden="true"><path d="M2.5 11 12 3l9.5 8" stroke="currentColor" stroke-width="2.6" stroke-linecap="square"/><path class="bolt" d="M13.2 9 8.8 15.4h3.1L10.9 21.6l4.6-7.2h-3.1L13.2 9Z"/></svg>';
   const logo = (word = true) => `<span class="mark">${LOGO_MARK}</span>${word ? '<span class="logo-word">POWER<em>HOUSE</em></span>' : ''}`;
 
-  /* HUD page header (D31): grid band, eyebrow, big title, outline ghost word, optional right side */
+  /* page header: grid band, eyebrow, big title, outline ghost word, optional right side */
   function hudHead({ eyebrow, title, sub = "", ghost = "", right = "", crumb = "" }) {
     return `<header class="page-head hud-grid"><div class="hud-ghost page-ghost" aria-hidden="true">${esc(ghost || title)}</div>
       <div class="hud-cross" style="right:18px;top:14px"></div>
@@ -409,6 +419,7 @@
   }
 
   /* product card / row */
+  // one product as a card (home page, shop grid)
   function productCard(p) {
     const out = p.stock <= 0;
     return `<article class="card pcard"><a href="product.html?sku=${encodeURIComponent(p.sku)}" class="art" aria-label="${esc(p.name)}">${art(p.art, p.name)}</a>
@@ -416,6 +427,7 @@
       <div class="price">${money(p.price)}</div><div class="small muted" style="margin-bottom:12px">${out ? "0 in stock" : `${p.stock} in stock`}</div>
       ${out ? `<button class="btn sm block" disabled>Out of stock</button>` : `<button class="btn p sm block" data-add="${esc(p.sku)}" title="Press and hold to add">${ico("cart", 18, "currentColor")}Add to cart</button>`}</div></article>`;
   }
+  // one product as a row (list view)
   function productRow(p) {
     return `<div class="card prow"><a class="art" href="product.html?sku=${encodeURIComponent(p.sku)}" aria-label="${esc(p.name)}">${art(p.art, p.name)}</a>
       <div class="grow">${stockBadge(p)}<div style="font-weight:700;margin-top:6px;line-height:1.25">${esc(p.name)}</div><div class="price" style="font-size:19px">${money(p.price)}</div>
@@ -430,10 +442,11 @@
     if (ok) location.href = "login.html?next=" + encodeURIComponent(back);
     return true;
   }
-  /* press and hold to add to cart (D36): a yellow fill runs left to right; let go early and nothing is added.
+  /* press and hold to add to cart: a yellow fill runs left to right; let go early and nothing is added.
      Works with mouse, touch and keyboard (hold Enter or Space). When it finishes the button fires "hold:done". */
   const HOLD_MS = 650, HOLD_SEL = "[data-add], [data-hold]";
   let held = null, hintAt = 0;
+  // the button is pressed: start filling
   function holdStart(b) {
     if (b.disabled || held || b.classList.contains("added")) return;
     if (!PH.session.customerId()) return; // logged out: the click opens the log-in dialog instead
@@ -441,6 +454,7 @@
     b.classList.add("holding");
     held = { b, t: setTimeout(() => { held = null; b.classList.remove("holding"); b.classList.add("added"); if (navigator.vibrate) navigator.vibrate(12); b.dispatchEvent(new CustomEvent("hold:done", { bubbles: true })); }, HOLD_MS) };
   }
+  // let go too early: stop and empty the button again
   function holdStop(b, hint) {
     if (!held || held.b !== b) return;
     clearTimeout(held.t); held = null; b.classList.remove("holding");
@@ -453,6 +467,7 @@
     b.innerHTML = `${ico("check", 18)}Added`;
     setTimeout(() => { b.innerHTML = html; b.classList.remove("added"); }, 1300);
   }
+  // connect the hold to mouse, touch and keyboard
   document.addEventListener("pointerdown", (e) => { const b = e.target.closest(HOLD_SEL); if (b && (e.pointerType !== "mouse" || e.button === 0)) holdStart(b); });
   document.addEventListener("pointerup", (e) => { const b = e.target.closest(HOLD_SEL); if (b) holdStop(b, true); });
   document.addEventListener("pointerout", (e) => { const b = e.target.closest(HOLD_SEL); if (b && !b.contains(e.relatedTarget)) holdStop(b, false); });
@@ -469,6 +484,7 @@
     e.preventDefault();
     needLogin(); // logged out: explain why. Logged in: adding happens on hold, not on click
   });
+  // the hold finished: add the product to the cart (but never more than the stock)
   document.addEventListener("hold:done", async (e) => {
     const b = e.target; if (!b.matches("[data-add]")) return;
     const sku = b.dataset.add;
@@ -478,6 +494,7 @@
     PH.cart.add(sku, 1); holdResult(b, true); toast(`Added ${p.name} to your cart`);
   });
 
+  // everything other files can use, as PH.ui.something
   PH.ui = { shrinkPhoto, photoViewer, holdResult, digitBoxes, logo, needLogin, hudHead, $, $$, esc, money, date, time, when, qs, ico, art, badge, stockBadge, statusBadge, cancelledBy, steps, vsteps, donut, toast, dialog, modal, typeahead,
     maskPhone, maskDigits, maskMoney, moneyValue, theme, storeHeader, storeFooter, requireLogin, errorText, busy, productCard, productRow, CRED };
 })();

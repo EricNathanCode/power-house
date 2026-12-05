@@ -1,4 +1,4 @@
-/* Power House start-up loader (D32).
+/* Power House start-up loader.
    Shows once per browser session when the store first opens:
    dark screen + house logo → yellow bar fills down the left edge with a % counter → yellow panel sweeps in → fades to the page.
    The progress waits for the page to finish loading. Click, Esc or Enter skips it. Never shown with reduced motion.
@@ -11,6 +11,7 @@
   let loaded = document.readyState === "complete", done = false;
   addEventListener("load", () => (loaded = true));
 
+  // build the loader screen and put it on top of the page
   const el = document.createElement("div");
   el.id = "ph-loader";
   el.setAttribute("role", "status");
@@ -33,6 +34,7 @@
 
   const bar = el.querySelector(".pl-bar i"), pct = el.querySelector(".pl-pct"), num = pct.querySelector("span");
   let shown = 0;
+  // runs every 16 ms: moves the bar and the % number
   function tick() {
     if (done) return;
     const k = Math.min((performance.now() - start) / MIN, 1);
@@ -46,6 +48,7 @@
     num.textContent = p;
     if (p >= 100) finish();
   }
+  // 100% reached: play the yellow wipe, then remove the loader
   function finish() {
     if (done) return; done = true; clearInterval(loop);
     num.textContent = 100;
@@ -59,6 +62,7 @@
       setTimeout(() => el.remove(), 700);
     }, 620);
   }
+  // Skip button / Esc / Enter jumps straight to the end
   const skip = () => { if (!done) { shown = 100; finish(); } };
   el.querySelector(".pl-skip").addEventListener("click", skip);
   addEventListener("keydown", (e) => { if (["Escape", "Enter", " "].includes(e.key) && html.classList.contains("ph-loading")) skip(); });

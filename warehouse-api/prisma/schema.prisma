@@ -1,4 +1,4 @@
-// Power House warehouse database (D18). One database = the single source of truth (System Design).
+// Power House warehouse database. One database = the single source of truth for the store and the staff dashboard.
 // Same file builds Neon (online, Plan A) and local PostgreSQL 18 (offline, Plan B).
 // Money is stored in WHOLE PESOS (Int). Times are stored with time zone (UTC inside, shown as PH time).
 // SAMPLE DATA ONLY: no real customers.
@@ -36,7 +36,7 @@ enum OrderStatus {
 
 enum PaymentMethod {
   COD
-  GCASH_SIM // GCash, SIMULATED (D8)
+  GCASH_SIM // GCash, SIMULATED (no real money)
 }
 
 enum MovementReason {
@@ -77,7 +77,7 @@ model Product {
   type          String // e.g. "GPU", "Keyboard", "Gaming PC"
   price         Int // whole pesos
   stock         Int              @default(0)
-  lowStockLevel Int              @default(0) // each product has its own low-stock level (D7)
+  lowStockLevel Int              @default(0) // each product has its own low-stock level
   targetLevel   Int? // how many staff want on the shelf after a restock; empty = automatic (3 x low level)
   condition     ProductCondition @default(new)
   art           String           @default("box") // which drawing the website shows
@@ -129,7 +129,7 @@ model Customer {
   id           String   @id // e.g. "CUST-001"
   name         String
   email        String   @unique
-  passwordHash String // bcrypt hash, never the plain password (D9)
+  passwordHash String // bcrypt hash, never the plain password
   phone        String   @default("")
   street       String?
   city         String?
@@ -230,7 +230,7 @@ model PurchaseOrder {
   @@map("purchase_orders")
 }
 
-// ---------- Sell to Us / trade-ins (D11, D13) ----------
+// ---------- Sell to Us / trade-ins ----------
 model TradeIn {
   id             String           @id // e.g. "TRD-0009"
   customerId     String

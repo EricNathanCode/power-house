@@ -1,4 +1,4 @@
-/* Staff Portal API. Every route except login needs a staff login (D9): hiding buttons is not enough.
+/* Staff Portal API. Every route except login needs a staff login: hiding buttons on the page is not enough.
    Orders · Inventory · Low stock · Supplier reorders (SIMULATED supplier) · Trade-ins · Stock log */
 const express = require("express");
 const bcrypt = require("bcryptjs");
@@ -13,6 +13,7 @@ const tradeIns = require("../services/tradeIns");
 const { readImage, imageFrom } = require("../lib/images");
 
 const r = express.Router();
+// how long a database transaction may take (Neon can be slow to wake up)
 const TX = { timeout: 20000, maxWait: 10000 };
 const DUMMY_HASH = bcrypt.hashSync("not-a-real-password-1", 10);
 
@@ -24,6 +25,7 @@ r.post("/login", route(async (req, res) => {
   const s = username ? await prisma.staff.findUnique({ where: { username } }) : null;
   const ok = await bcrypt.compare(String(req.body.password || ""), s ? s.passwordHash : DUMMY_HASH);
   if (!s || !ok) throw new ApiError(401, "BAD_LOGIN", "Wrong username or password.");
+  // remember who is logged in (used for "approved by" and the order history)
   req.session.staff = s.username;
   await regenerate(req);
   res.json({ username: s.username });
@@ -63,6 +65,7 @@ r.get("/products", route(async (req, res) => {
 }));
 
 /* target stock: a whole number, or empty / null = automatic (3 x low level). It must be above the low-stock level. */
+// turns the typed target into a number, or null for automatic
 const targetFrom = (v) => (v === undefined || v === null || v === "" ? null : check.int(v, "Target stock", { min: 1, max: 100_000 }));
 function targetAboveLow(target, low) {
   if (target !== null && target !== undefined && target <= low) throw new ApiError(400, "BAD_INPUT", `Target stock must be above the low-stock level (${low}).`, { field: "Target stock" });
@@ -82,9 +85,11 @@ r.post("/products", route(async (req, res) => {
   };
   targetAboveLow(data.targetLevel, data.lowStockLevel);
   const old = await prisma.product.findUnique({ where: { sku: data.sku } });
+  // no two products with the same SKU
   if (old) throw conflict("SKU_TAKEN", old.archived ? "That SKU belongs to a hidden product. Restore it in Inventory (Hidden) instead." : "That SKU already exists.");
   await prisma.$transaction(async (tx) => {
     await tx.product.create({ data });
+    // starting stock goes into the stock log too
     if (data.stock > 0) await logMovement(tx, data.sku, data.stock, "restock", "new product");
   }, TX);
   res.status(201).json(true);
@@ -95,6 +100,7 @@ r.put("/products/:sku", route(async (req, res) => {
   const p = await prisma.product.findUnique({ where: { sku: req.params.sku } });
   if (!p) throw notFound(`Product ${req.params.sku} not found`);
   const b = req.body, data = {};
+  // only change the fields that were sent
   if (b.name !== undefined) data.name = check.text(b.name, "Name", { min: 2, max: 120 });
   if (b.type !== undefined) data.type = check.text(b.type, "Type", { min: 2, max: 60 });
   if (b.price !== undefined) data.price = check.int(b.price, "Price", { min: 1, max: 10_000_000 });
@@ -116,6 +122,7 @@ r.delete("/products/:sku", route(async (req, res) => {
   const result = await prisma.$transaction(async (tx) => {
     const p = await tx.product.findUnique({ where: { sku: req.params.sku }, include: { _count: { select: { orderItems: true, purchaseOrders: true, fromTradeIns: true } } } });
     if (!p) throw notFound(`Product ${req.params.sku} not found`);
+    // count how many records use this product
     const used = p._count.orderItems + p._count.purchaseOrders + p._count.fromTradeIns;
     if (used > 0) {
       await tx.product.update({ where: { sku: p.sku }, data: { archived: true } });
@@ -166,7 +173,7 @@ r.post("/products/:sku/restock", route(async (req, res) => {
   res.json(true);
 }));
 
-/* GET /api/staff/low-stock  (D7 own level per product, D10 suggested reorder qty) */
+/* GET /api/staff/low-stock  (each product has its own low level; we suggest how many to reorder) */
 r.get("/low-stock", route(async (req, res) => {
   const [list, open] = await Promise.all([
     prisma.product.findMany({ where: { archived: false }, include: { supplierProduct: true }, orderBy: { createdAt: "asc" } }),
@@ -178,6 +185,7 @@ r.get("/low-stock", route(async (req, res) => {
     return {
       ...fmt.product(p), targetStock: fmt.targetStock(p),
       supplier: sup ? { supplierSku: sup.supplierSku, sku: sup.sku, unitPrice: sup.unitPrice, minOrderQty: sup.minOrderQty } : null,
+      // suggested reorder = enough to reach the target, but not below the supplier minimum
       suggestedQty: sup ? Math.max(sup.minOrderQty, fmt.targetStock(p) - p.stock) : null,
       openPo: po ? po.poNumber : null
     };
@@ -192,6 +200,7 @@ r.get("/stock-movements", route(async (req, res) => {
 
 /* ---------- supplier reorders (the supplier is SIMULATED / fictional) ---------- */
 
+// is the fake supplier switched on? (staff can switch it off to test the "supplier unavailable" case)
 async function supplierOnline() {
   const s = await prisma.setting.findUnique({ where: { key: "supplierOnline" } });
   return !s || s.value !== false;
@@ -208,18 +217,22 @@ r.get("/purchase-orders", route(async (req, res) => {
    Not in the supplier's catalog yet (e.g. a new real product) -> unitPrice is required, and the product is added to the
    catalog with that price and a minimum of 1. Already listed -> a unitPrice sent here becomes the new agreed price. */
 r.post("/purchase-orders", route(async (req, res) => {
+  // supplier is off -> refuse the reorder
   if (!(await supplierOnline())) throw new ApiError(503, "SUPPLIER_DOWN", "Supplier unavailable (simulated). Try again later.");
   const product = await prisma.product.findUnique({ where: { sku: String(req.body.sku || "") }, include: { supplierProduct: true } });
   if (!product) throw notFound("Pick a product from the inventory.");
   if (product.archived) throw conflict("HIDDEN_PRODUCT", "This product is hidden from the store. Restore it before reordering.");
+  // used items can't be reordered, they only come from customers
   if (product.condition === "used") throw new ApiError(400, "USED_ITEM", "Used items come from trade-ins (Sell to Us), not from the supplier.");
   let sup = product.supplierProduct;
   const price = req.body.unitPrice === undefined || req.body.unitPrice === null || req.body.unitPrice === "" ? null : check.int(req.body.unitPrice, "Unit cost", { min: 1, max: 10_000_000 });
   if (!sup && price === null) throw new ApiError(400, "NO_SUPPLIER", "This product isn't in the supplier's catalog yet. Enter the unit cost you agreed with the supplier.");
+  // the supplier has a minimum order per product
   const min = sup ? sup.minOrderQty : 1;
   if (!Number.isInteger(req.body.qty) || req.body.qty < min) throw new ApiError(400, "BELOW_MIN", `The supplier minimum is ${min}.`);
   const qty = check.int(req.body.qty, "Quantity", { min, max: 100_000 });
   const poNumber = await prisma.$transaction(async (tx) => {
+    // new product for the supplier -> add it to the supplier's catalog first
     if (!sup) sup = await tx.supplierProduct.create({ data: { supplierSku: await freeSupplierSku(tx, product.sku), sku: product.sku, unitPrice: price, minOrderQty: 1 } });
     else if (price !== null && price !== sup.unitPrice) sup = await tx.supplierProduct.update({ where: { sku: product.sku }, data: { unitPrice: price } });
     const id = await nextId(tx, "PO");
@@ -252,6 +265,7 @@ r.put("/purchase-orders/:po/receive", route(async (req, res) => {
     if (!po) throw notFound("Purchase order not found.");
     const u = await tx.purchaseOrder.updateMany({ where: { poNumber: po.poNumber, status: { not: "DELIVERED" } }, data: { status: "DELIVERED", deliveredAt: new Date() } });
     if (u.count === 0) throw conflict("BAD_STEP", "This delivery was already received.");
+    // the delivery arrived: add it to our stock and write it in the stock log
     await tx.product.update({ where: { sku: po.sku }, data: { stock: { increment: po.qty } } });
     await logMovement(tx, po.sku, po.qty, "supplier", po.poNumber);
   }, TX);
@@ -267,6 +281,7 @@ r.put("/settings/supplier", route(async (req, res) => {
 
 /* ---------- trade-ins ---------- */
 
+// all trade-ins (newest first) and the staff actions on them: offer, reject, receive, add to stock
 r.get("/trade-ins", route(async (req, res) => {
   const list = await prisma.tradeIn.findMany({ include: fmt.TRADE_INCLUDE, orderBy: { createdAt: "desc" } });
   res.json(list.map(fmt.tradeIn));

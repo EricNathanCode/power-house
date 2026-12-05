@@ -11,8 +11,10 @@ const r = express.Router();
 /* GET /api/products?category=part&q=ram */
 r.get("/products", route(async (req, res) => {
   const where = { archived: false }; // hidden products are not sold any more
+  // filter by category if one was picked
   if (["part", "accessory", "prebuilt"].includes(req.query.category)) where.category = req.query.category;
   let list = await prisma.product.findMany({ where, orderBy: { createdAt: "asc" } });
+  // search box: match the name, type or SKU
   const q = String(req.query.q || "").trim().toLowerCase();
   if (q) list = list.filter((p) => `${p.name} ${p.type} ${p.sku}`.toLowerCase().includes(q));
   res.json(list.map(fmt.product));

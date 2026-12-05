@@ -1,9 +1,10 @@
-/* 06 Order confirmed, shown as a receipt */
+/* Order placed page: shows the order as a receipt */
 (async () => {
   const { $, esc, money, qs, date, time, statusBadge } = PH.ui;
   if (!PH.ui.requireLogin()) return;
   const me = await PH.ui.storeHeader();
   let o;
+  // load the order from the ?id= in the address
   try { o = await PH.api.getOrder(qs("id")); }
   catch (e) { $("#app").innerHTML = `<div class="card" style="text-align:center;padding:40px"><h2>Order not found</h2><a class="btn p" href="orders.html">Go to My Orders</a></div>`; PH.ui.storeFooter(); return; }
   const sub = o.items.reduce((s, i) => s + i.qty * i.price, 0);

@@ -1,4 +1,4 @@
-/* 02 Category / search results, with chips instead of long menus (UI idea 10) */
+/* Shop page: category / search results, with filter chips and sorting */
 (async () => {
   const { $, $$, esc, qs, badge, productCard } = PH.ui;
   const category = qs("category") || "";
@@ -28,6 +28,7 @@
     </div>
     <div class="g4" id="grid" style="margin-top:22px"></div>`;
 
+  // apply the filters and sorting, then draw the product cards
   function render() {
     let out = list.filter((p) => (state.type === "All" || p.type === state.type) && (state.cond === "all" || p.condition === state.cond) && (!state.inStock || p.stock > 0));
     const s = { low: (a, b) => a.price - b.price, high: (a, b) => b.price - a.price, stock: (a, b) => b.stock - a.stock }[state.sort];

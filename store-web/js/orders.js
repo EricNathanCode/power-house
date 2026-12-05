@@ -1,10 +1,11 @@
-/* 07 My Orders: status tracker, cancel only before Shipping (D5) */
+/* My Orders page: a status tracker for each order. Cancel only works before Shipping. */
 (async () => {
   const { $, esc, money, ico, steps, statusBadge, date, time, when, dialog, toast, errorText } = PH.ui;
   if (!PH.ui.requireLogin()) return;
   await PH.ui.storeHeader();
   const S = PH.api.STATUSES;
 
+  // load my orders and split them into active and past
   async function draw() {
     const orders = await PH.api.myOrders();
     const open = orders.filter((o) => !["Received", "Cancelled"].includes(o.status));
@@ -31,6 +32,7 @@
       </tbody></table></div></div>` : ""}`;
   }
 
+  // Cancel order: ask first, then tell the API
   $("#app").addEventListener("click", async (e) => {
     const b = e.target.closest("[data-cancel]"); if (!b) return;
     const id = b.dataset.cancel;

@@ -1,4 +1,4 @@
-/* 01 Home: industrial HUD layout (D31). Full-screen sections that snap, a left section rail,
+/* Home page: full-screen sections that snap, a left section menu,
    a product "file" showcase, a dark live-warehouse section with a moving data field, and a yellow Sell to Us band.
    Our own content and drawings; style inspired by sci-fi HUD sites. */
 (async () => {
@@ -14,6 +14,7 @@
   const inStock = all.filter((p) => p.stock > 0).length;
   const low = all.filter((p) => p.lowStockLevel > 0 && p.stock > 0 && p.stock <= p.lowStockLevel);
   const used = all.filter((p) => p.condition === "used" && p.stock > 0);
+  // how many products in each category
   const count = (c) => all.filter((p) => p.category === c).length;
   const popular = ["RAM-DDR4-16GB", "SSD-NVME-1TB", "KB-MECH-001", "GPU-8GB", "HDD-2TB-72", "MON-24-144", "CPU-6C-12T", "HS-GAME-01", "PC-PH-OFFICE"].map((s) => all.find((p) => p.sku === s)).filter(Boolean);
   const showList = all.filter((p) => p.condition === "new");
@@ -28,9 +29,11 @@
     `${ico("swap", 15)} Sell us your parts · up to <b>60%</b>`
   ];
   const sections = [["home", "home", "Home"], ["builds", "grid", "Product files"], ["parts", "box", "Shop"], ["warehouse", "chart", "Warehouse"], ["sell", "swap", "Sell to Us"]];
+  // the first few specs of a product, as label .... value rows
   const specs = (p, n = 6) => Object.entries(p.specs || {}).slice(0, n).map(([k, v]) => `<div class="leader"><span class="mono small">${esc(k)}</span><span class="fill"></span><span>${esc(v)}</span></div>`).join("");
   const arrow = (dir, label) => `<button class="btn icon sm" data-show="${dir}" aria-label="${label}">${ico("chev", 18).replace("<svg", `<svg style="transform:rotate(${dir < 0 ? 180 : 0}deg)"`)}</button>`;
 
+  // build the whole home page
   $("#app").innerHTML = `
   <nav class="hud-rail" aria-label="Page sections">
     ${sections.map(([id, i, l], k) => `<a href="#${id}" data-rail="${id}" class="${k === 0 ? "on" : ""}">${ico(i, 20)}<span>${pad(k + 1)} · ${l}</span></a>`).join("")}
@@ -123,6 +126,7 @@
 
   /* ---------- product showcase ---------- */
   let cur = 0;
+  // product showcase: show product number i (with a small slide animation)
   function renderShow(i, animate) {
     const p = showList[i];
     const fill = () => {
@@ -152,6 +156,7 @@
       requestAnimationFrame(() => requestAnimationFrame(() => parts.forEach((el) => el.classList.remove("pre"))));
     }, 220);
   }
+  // next / previous product (loops around)
   const go = (i) => { cur = (i + showList.length) % showList.length; renderShow(cur, true); };
   $(".show-list").addEventListener("click", (e) => { const b = e.target.closest("[data-i]"); if (b) go(Number(b.dataset.i)); });
   $(".show-list").addEventListener("keydown", (e) => {
@@ -180,12 +185,14 @@
   const cv = $("#field"), ctx = cv.getContext("2d"), sec = $("#warehouse");
   const dpr = Math.min(devicePixelRatio || 1, 2);
   let dots = [], raf = 0, running = false, W = 0, H = 0;
+  // make the canvas the same size as the section
   function size() {
     const r = sec.getBoundingClientRect(); W = r.width; H = r.height;
     cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const n = Math.round(Math.min(90, (W * H) / 16000));
     dots = Array.from({ length: n }, () => ({ x: Math.random() * W, y: Math.random() * H, vx: (Math.random() - 0.5) * 0.25, vy: (Math.random() - 0.5) * 0.25 }));
   }
+  // one animation frame: move the dots and draw lines between the close ones
   function frame() {
     ctx.clearRect(0, 0, W, H);
     for (const p of dots) { p.x += p.vx; p.y += p.vy; if (p.x < 0 || p.x > W) p.vx *= -1; if (p.y < 0 || p.y > H) p.vy *= -1; }

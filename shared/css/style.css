@@ -1,4 +1,4 @@
-/* Power House UI: clean, flat cards (D29, replaces the neumorphism glow) + blue palette (D26).
+/* Power House styles: colours, layout and parts used by every page.
    Shared by the store and the staff dashboard. Light and dark themes. */
 :root {
   --page: #F2F4F7;      /* page background */
@@ -132,7 +132,7 @@ img { max-width: 100%; display: block; }
 .btn:disabled, .btn[aria-disabled="true"] { background: var(--soft); border-color: var(--line); color: var(--faint); cursor: not-allowed; transform: none; }
 :focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
 
-/* forms (UX rule 7: 12px label → field, 24px between fields, 32px before the action) */
+/* forms: 12px label → field, 24px between fields, 32px before the button */
 .field { margin-bottom: 24px; position: relative; }
 label, .lab { display: block; font-size: 15px; font-weight: 700; margin: 0 0 10px; }
 input:not([type]), input[type="text"], input[type="email"], input[type="password"], input[type="tel"], input[type="number"], input[type="search"], select, textarea {
@@ -160,7 +160,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .choice input { margin-top: 3px; width: 20px; height: 20px; accent-color: var(--action); flex-shrink: 0; }
 .choice:has(input:checked) { border-color: var(--action); background: var(--sel-tint); box-shadow: inset 0 0 0 1px var(--action); }
 
-/* chips and tabs (UX rule 4: short labels) */
+/* chips and tabs */
 .chips { display: flex; gap: 8px; flex-wrap: wrap; }
 .chip { border: 1px solid var(--line-strong); padding: 7px 13px; border-radius: 999px; font: 700 13px var(--font-body); color: var(--ink); background: var(--surface); cursor: pointer; white-space: nowrap; }
 .chip:hover { background: var(--soft); text-decoration: none; }
@@ -211,7 +211,7 @@ tbody tr:hover td { background: var(--soft); }
 td.nowrap, .nowrap { white-space: nowrap; }
 .card.table-card { padding: 4px 6px; }
 
-/* steps (UX rule 2) */
+/* step bar (checkout, Sell to Us) */
 .steps { display: flex; align-items: flex-start; }
 .step { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 96px; text-align: center; font-size: 13.5px; flex-shrink: 0; }
 .dot { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 14px; flex-shrink: 0; }
@@ -280,7 +280,7 @@ td.nowrap, .nowrap { white-space: nowrap; }
 .cat-photo { height: 110px; }
 @media (max-width: 760px) { .cat-photo { height: 76px; } .cats b { font-size: 15px !important; } .hide-xs { display: none; } }
 
-/* phone tab bar (UX rule 4) */
+/* bottom tab bar on phones */
 .tabbar { display: none; }
 
 @media (max-width: 1100px) {
@@ -316,7 +316,7 @@ td.nowrap, .nowrap { white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
 
-/* ================= MOTION (D30) =================
+/* ================= MOTION (animations) =================
    Easing: strong ease-out for things arriving, gentle in-out for state changes. Never bare "ease".
    Only transform / opacity / filter are animated. All of it turns off with prefers-reduced-motion. */
 :root { --ease-out: cubic-bezier(.22, 1, .36, 1); --ease-io: cubic-bezier(.65, 0, .35, 1); }
@@ -403,7 +403,7 @@ td.nowrap, .nowrap { white-space: nowrap; }
 [data-theme="dark"] .marquee-toggle { background: var(--soft); box-shadow: -28px 0 18px 4px var(--soft); }
 
 
-/* ================= HUD THEME (D31): neon yellow + black, industrial lines =================
+/* ================= YELLOW + BLACK THEME: neon yellow + black, industrial lines =================
    Inspired by sci-fi "HUD" websites; all art, text and logo are our own. */
 :root {
   --action: #FFE500; --action-hover: #F2D600; --on-action: #111111; --action-ink: #111111;
@@ -547,7 +547,7 @@ html.hud-snap { scroll-snap-type: y proximity; }
 
 .hud-sec { scroll-margin-top: 68px; }
 
-/* ---------- HUD page header on every store page (D31) ---------- */
+/* ---------- page header on every store page ---------- */
 html { overflow-x: clip; }
 .page-head { position: relative; overflow: hidden; background-color: var(--surface); border-bottom: 1px solid var(--line); margin: -32px calc(50% - 50vw) 28px; padding: 34px calc(50vw - 50%) 28px; }
 .page-title { font-size: clamp(34px, 4.6vw, 64px); margin-top: 10px; }
@@ -574,7 +574,7 @@ html { overflow-x: clip; }
 .nav-right a, [data-theme="dark"] .nav-right a { color: var(--ink); text-decoration: none; }
 .nav-right a.cart-btn { color: #111111 !important; }
 
-/* ================= START-UP LOADER (D32) ================= */
+/* ================= START-UP LOADER ================= */
 html.ph-loading { background: #0E1013; }
 html.ph-loading body { visibility: hidden; overflow: hidden; }
 #ph-loader { visibility: visible; position: fixed; inset: 0; z-index: 1000; background: #0E1013; color: #F2F2F2; overflow: hidden; font-family: var(--font-body); }
@@ -615,7 +615,7 @@ html.ph-loading body { visibility: hidden; overflow: hidden; }
 .search input:focus ~ .key { display: none; }
 
 
-/* ---------- Logo C: roof + bolt (D33), replaces the house box ---------- */
+/* ---------- logo: roof + lightning bolt ---------- */
 .mark { width: 30px; height: 30px; background: none !important; clip-path: none; padding: 0; color: var(--ink); border-radius: 0; display: inline-flex; align-items: center; justify-content: center; }
 .mark svg { width: 30px; height: 30px; }
 .mark .bolt { fill: #111111; }
@@ -667,7 +667,7 @@ td .badge { white-space: normal; }
 .field.bad .dgroup { border-color: var(--danger); }
 @media (max-width: 760px) { .dgroup { height: 42px; } .dbox { font-size: 16px !important; } .digits { gap: 5px; } .dsep { width: 6px; } }
 
-/* ---------- status badges v2 (D34): mono label + own line icon + colour; bar = moving, solid = needs action, dashed = waiting ---------- */
+/* ---------- status badges: mono label + own line icon + colour; bar = moving, solid = needs action, dashed = waiting ---------- */
 .badge.sb { gap: 6px; height: 26px; padding: 0 10px 0 10px; border-radius: 2px; font: 600 11.5px/1 var(--font-mono); letter-spacing: .05em; text-transform: uppercase; }
 .badge.sb svg { width: 13px; height: 13px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 td .badge.sb { height: auto; min-height: 26px; padding-top: 4px; padding-bottom: 4px; line-height: 1.25; }
@@ -697,7 +697,7 @@ td .badge.sb { height: auto; min-height: 26px; padding-top: 4px; padding-bottom:
 [data-theme="dark"] .badge.sb.st-decl-c { background: #1C2430; color: #FF9FB0; box-shadow: inset 3px 0 0 #FF4D6A; border: 1px solid transparent; }
 
 
-/* ---------- Moving parts (D35, 2026-11-07): HUD motion, no glow. All of it stops with reduce-motion ---------- */
+/* ---------- Moving parts: small animations, no glow. All of it stops with reduce-motion ---------- */
 /* primary buttons: a fill wipes across on hover */
 .btn.p { background-image: linear-gradient(#111111, #111111); background-repeat: no-repeat; background-size: 0% 100%; transition: background-size .35s var(--ease-out), color .2s ease, transform .1s ease; }
 .btn.p:hover:not(:disabled) { background-color: var(--action); background-image: linear-gradient(#111111, #111111); background-size: 100% 100%; color: #FFE500; }
@@ -734,7 +734,7 @@ td .badge.sb { height: auto; min-height: 26px; padding-top: 4px; padding-bottom:
 @keyframes hud-spin-q { 0%, 70% { transform: rotate(0); } 100% { transform: rotate(90deg); } }
 
 
-/* ---------- Press and hold to add to cart (D36, 2026-11-07) ---------- */
+/* ---------- Press and hold to add to cart ---------- */
 .btn[data-add], .btn[data-hold] { position: relative; isolation: isolate; overflow: hidden; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
 .btn[data-add]::before, .btn[data-hold]::before { content: ""; position: absolute; inset: 0; z-index: -1; background: #FFE500; transform: scaleX(0); transform-origin: left center; transition: transform .22s var(--ease-out); }
 .btn.holding::before { transform: scaleX(1); transition: transform var(--hold, 650ms) linear; }
@@ -746,7 +746,7 @@ td .badge.sb { height: auto; min-height: 26px; padding-top: 4px; padding-bottom:
 .btn[data-add].added, .btn[data-hold].added { transform: none; }
 
 
-/* ---------- Title sweep (D35 update): yellow colour runs through the letters left to right, then fades away ---------- */
+/* ---------- Title sweep: yellow colour runs through the letters left to right, then fades away ---------- */
 .title-sweep { --sw: #FFE500; background-image: linear-gradient(90deg, var(--tc) 0%, var(--tc) 38%, var(--sw) 47%, var(--sw) 53%, var(--tc) 62%, var(--tc) 100%);
   background-size: 300% 100%; background-position: 100% 0; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
   animation: title-sweep 1.2s var(--ease-io) both; }

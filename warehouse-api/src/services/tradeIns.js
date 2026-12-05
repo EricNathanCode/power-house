@@ -1,4 +1,4 @@
-/* Sell to Us (D11, D13). Flow: Under review -> Offer sent -> Accepted / Declined (customer)
+/* Sell to Us. Flow: Under review -> Offer sent -> Accepted / Declined (customer)
    or Rejected (staff) -> Received -> In stock (as a used product with its own SKU).
    Suggested offer: Like new 60%, Good 45%, Fair 30% of our price for that kind of item. */
 const { prisma } = require("../db");
@@ -21,6 +21,7 @@ function pickRef(list, type) {
   return (hint && cands.find((p) => (p.name + " " + p.sku).toLowerCase().includes(hint))) || cands[0] || null;
 }
 
+// suggested offer = our price for that kind of item x the % for its condition
 async function suggestOffer(type, conditionLabel) {
   const cond = fmt.CONDITION_CODE[conditionLabel];
   if (!cond || !String(type || "").trim()) return null;
@@ -30,6 +31,7 @@ async function suggestOffer(type, conditionLabel) {
   return { retail: ref.price, pct, offer: Math.round(ref.price * pct), refName: ref.name };
 }
 
+// get one trade-in, or a 404 error
 const load = async (id, db = prisma) => {
   const t = await db.tradeIn.findUnique({ where: { id }, include: fmt.TRADE_INCLUDE });
   if (!t) throw notFound("Trade-in not found.");
@@ -44,6 +46,7 @@ async function step(tx, id, from, to, data = {}, historyLabel = LABEL[to]) {
   return true;
 }
 
+// a customer sends an item they want to sell to us
 async function submit(customerId, b) {
   const category = fmt.TRADE_CATEGORY_CODE[b.category];
   if (!category) throw bad("Pick a category: PC Parts, Accessories or Prebuilt PC.", { field: "Category" });
@@ -57,6 +60,7 @@ async function submit(customerId, b) {
     askingPrice: check.int(b.askingPrice, "Asking price", { min: 1, max: 1_000_000 }),
     photos: check.int(b.photos === undefined ? 0 : b.photos, "Photos", { min: 0, max: 5 })
   };
+  // work out the suggested offer for staff
   const s = await suggestOffer(data.type, b.condition);
   return prisma.$transaction(async (tx) => {
     const id = await nextId(tx, "TRD");
@@ -80,6 +84,7 @@ async function addPhoto(customerId, id, { mime, data }) {
   }, TX);
 }
 
+// the customer accepts or declines our offer
 async function answer(customerId, id, accept) {
   const t = await load(id);
   if (t.customerId !== customerId) throw notFound("Trade-in not found.");
@@ -88,6 +93,7 @@ async function answer(customerId, id, accept) {
   return fmt.tradeIn(await load(id));
 }
 
+// staff send an offer to the customer
 async function sendOffer(id, amount) {
   const offer = check.int(Math.round(Number(amount)), "Offer", { min: 1, max: 1_000_000 });
   await load(id);
@@ -96,6 +102,7 @@ async function sendOffer(id, amount) {
   return true;
 }
 
+// staff say no to the item (with a short reason)
 async function reject(id, note) {
   const t = await load(id);
   const n = typeof note === "string" && note.trim() ? check.text(note, "Note", { max: 300 }) : t.note || "We couldn't make an offer for this item this time.";
@@ -104,6 +111,7 @@ async function reject(id, note) {
   return true;
 }
 
+// the customer brought the item to the shop
 async function markReceived(id) {
   await load(id);
   const ok = await prisma.$transaction((tx) => step(tx, id, "ACCEPTED", "RECEIVED"), TX);
@@ -115,13 +123,16 @@ async function markReceived(id) {
 async function addToStock(id, price) {
   const t = await load(id);
   if (t.status !== "RECEIVED") throw conflict("BAD_STEP", "Receive the item first.");
+  // selling price: what staff typed, or 30% more than what we paid
   const sellPrice = price === undefined || price === null || price === "" ? Math.round((t.offer || 0) * 1.3) : check.int(Number(price), "Selling price", { min: 1, max: 1_000_000 });
   if (!(sellPrice > 0)) throw bad("Enter a selling price above ₱0.");
+  // SKU for the used item, e.g. RTX-3060-USED
   const base = String(t.model).toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 28);
   const sku = base + "-USED";
 
   await prisma.$transaction(async (tx) => {
     let p = await tx.product.findUnique({ where: { sku } });
+    // first time we get this model -> make a new used product
     if (!p) {
       const all = await tx.product.findMany({ orderBy: { sku: "asc" } });
       const ref = all.find((x) => String(t.type).toLowerCase().includes(x.type.toLowerCase()));

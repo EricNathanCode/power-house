@@ -18,10 +18,11 @@
 */
 (function () {
   const STATUSES = ["Placed", "Packing", "Shipping", "Out for Delivery", "Received"];
-  const OFFER_PCT = { "Like new": 0.6, "Good": 0.45, "Fair": 0.3 }; // D11 (the server uses the same numbers)
+  const OFFER_PCT = { "Like new": 0.6, "Good": 0.45, "Fair": 0.3 }; // trade-in offer % per condition (the server uses the same numbers)
   const SHIPPING_FEE = 150;
   const FREE_SHIPPING_FROM = 30000;
 
+// find the address of the API (see the list at the top of this file)
 const API = (() => {
   const isLocalHost = ["localhost", "127.0.0.1", "::1"].includes(location.hostname);
 
@@ -45,10 +46,12 @@ const API = (() => {
     : `${location.protocol}//${location.hostname}:4000/api`;
 })();
 
+  // an error from the API, with its code (e.g. OUT_OF_STOCK) and message
   class ApiError extends Error {
     constructor(code, message, extra) { super(message); this.code = code; Object.assign(this, extra || {}); }
   }
 
+  // small helpers for localStorage that never crash (some browsers block it)
   const store = {
     get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } },
@@ -69,11 +72,13 @@ const API = (() => {
       document.dispatchEvent(new CustomEvent("ph:offline")); // the page shows a banner (ui.js)
       throw new ApiError("NETWORK", "Can't reach the Power House server. Start it (npm start in the warehouse-api folder), then try again.");
     }
+    // read the answer; if it's an error, throw it with the server's message
     const text = await res.text();
     let data = null;
     try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
     if (!res.ok) {
       const er = (data && data.error) || { code: "HTTP_" + res.status, message: "Something went wrong. Please try again." };
+      // the login ended on the server, so forget it here too
       if (er.code === "LOGIN_REQUIRED") store.del("ph_customer");
       if (er.code === "STAFF_ONLY") store.del("ph_staff");
       const { code, message, ...extra } = er;
@@ -177,7 +182,7 @@ const API = (() => {
     /* ---------- orders ---------- */
     /* SIMULATED GCash: no real money, no real GCash account */
     async simulateGcash(amount, outcome) { return request("POST", "/payments/gcash-sim", { amount, outcome }); },
-    /* D6: the server checks stock, saves the order and takes the stock in one transaction */
+    /* the server checks stock, saves the order and takes the stock in one transaction */
     async placeOrder({ lines, paymentMethod, paymentRef, address }) {
       const r = await request("POST", "/orders", { lines, paymentMethod, paymentRef, address });
       loadCatalog(); // stock changed
@@ -185,12 +190,12 @@ const API = (() => {
     },
     async getOrder(id) { return request("GET", "/orders/" + enc(id)); },
     async myOrders() { return request("GET", "/me/orders"); },
-    /* D5: only before Shipping; stock goes back */
+    /* only before Shipping; stock goes back */
     async cancelOrder(id, { asStaff = false } = {}) {
       return request("PUT", (asStaff ? "/staff/orders/" : "/orders/") + enc(id) + "/cancel");
     },
 
-    /* ---------- staff (every call needs the staff login, D9) ---------- */
+    /* ---------- staff (every call needs the staff login) ---------- */
     async staffLogin(username, password) {
       const r = await request("POST", "/staff/login", { username, password });
       store.set("ph_staff", r.username); return r;
@@ -218,7 +223,7 @@ const API = (() => {
     async setSupplierOnline(on) { return request("PUT", "/staff/settings/supplier", { online: !!on }); },
     async stockMovements() { return request("GET", "/staff/stock-movements"); },
 
-    /* ---------- Sell to Us (D11, D13) ---------- */
+    /* ---------- Sell to Us ---------- */
     /* instant estimate for the form; the server works out the same number when the item is submitted */
     suggestOffer(type, condition) {
       const ref = pickRef(catalog, type);

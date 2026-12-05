@@ -10,11 +10,14 @@ const rateLimit = require("express-rate-limit");
 const { prisma } = require("./db");
 const { route, errorHandler } = require("./lib/errors");
 
+// builds the whole Express app (server.js and the tests both use this)
 function createApp() {
   const secret = process.env.SESSION_SECRET || "";
+  // stop right away if the session secret is missing or too short
   if (secret.length < 32 || secret.startsWith("change-me")) throw new Error("Set SESSION_SECRET in .env to a long random value (see .env.example).");
 
   const app = express();
+  // Render sits in front of our app, so we trust its proxy (needed for secure cookies)
   app.set("trust proxy", 1);
 
   // security headers. The website pages use small inline scripts, so the strict content policy is off for now.
@@ -24,6 +27,7 @@ function createApp() {
   const origins = (process.env.CORS_ORIGINS || "http://localhost:5500,http://127.0.0.1:5500").split(",").map((s) => s.trim()).filter(Boolean);
   app.use("/api", cors({ origin: origins, credentials: true }));
 
+  // read JSON request bodies (max 100kb)
   app.use(express.json({ limit: "100kb" }));
 
   // logins: a signed, httpOnly cookie; the session itself is saved in the database ("session" table)
@@ -51,10 +55,12 @@ function createApp() {
     res.json({ ok: true, database: "up", ms: Date.now() - t });
   }));
 
+  // our endpoints: public (no login), customer (customer login), staff (staff login)
   app.use("/api", require("./routes/public"));
   app.use("/api", require("./routes/customer"));
   app.use("/api/staff", require("./routes/staff"));
 
+  // any other /api address gets a 404 in JSON
   app.use("/api", (req, res) => res.status(404).json({ error: { code: "NO_ENDPOINT", message: `No endpoint ${req.method} ${req.originalUrl}` } }));
 
   // the website (store, staff dashboard, shared files) from the repo folder
@@ -62,6 +68,7 @@ function createApp() {
   for (const dir of ["store-web", "staff-dashboard", "shared"]) app.use("/" + dir, express.static(path.join(site, dir)));
   app.get("/", (req, res) => res.redirect("/store-web/index.html"));
 
+  // last one: turn every error into a clean JSON message
   app.use(errorHandler);
   return app;
 }

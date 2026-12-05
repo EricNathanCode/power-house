@@ -1,4 +1,4 @@
-/* 10 Sell to Us: 4 steps (Item & photos → Condition → Price → Review), offer by condition (D11, D13).
+/* Sell to Us page: 4 steps (Item & photos → Condition → Price → Review). Our offer depends on the condition.
    Photos are optional: they help staff see the item is real. No photos = bring the item in for a check. */
 (async () => {
   const { $, $$, esc, money, ico, steps, donut, typeahead, maskMoney, moneyValue, toast, errorText, busy, shrinkPhoto } = PH.ui;
@@ -7,14 +7,18 @@
 
   const STEPS = ["Item", "Condition", "Price", "Review"];
   const DRAFT = "ph_sell_draft";
+  // st = everything the customer has filled in so far
   let st = { step: 0, category: "PC Parts", type: "", brand: "", model: "", condition: "Good", files: [], askingPrice: 0, confirm: false };
+  // bring back a saved draft (Save for later)
   try { const d = JSON.parse(localStorage.getItem(DRAFT)); if (d) { st = { ...st, ...d, files: [] }; toast("We brought back your saved draft. Add your photos again if you had any."); } } catch (e) {}
   const saveDraft = () => localStorage.setItem(DRAFT, JSON.stringify({ ...st, files: [] })); // photos stay only in this tab
 
+  // our suggested offer for this item
   const offer = () => PH.api.suggestOffer(st.type, st.condition);
   const conds = [["Like new", "No marks, original box, works perfectly"], ["Good", "Light wear, works perfectly"], ["Fair", "Visible wear or missing box, still works"]];
   const field = (id, label, value, extra = "", help = "") => `<div class="field" id="f-${id}" style="position:relative"><label for="${id}">${label}</label><input id="${id}" value="${esc(value)}" ${extra}>${help ? `<div class="help">${help}</div>` : ""}<div class="err hidden"></div></div>`;
 
+  // the help box on the right side, changes with each step
   function side() {
     const o = offer();
     if (st.step === 0) return `<aside class="card" style="width:min(420px,100%)"><h3>How it works</h3>${PH.ui.vsteps([
@@ -28,6 +32,7 @@
       { label: "Bring it in", sub: "We inspect it at the counter", state: "todo" }, { label: "Get paid", sub: "Cash on handover (sample)", state: "todo" }])}</aside>`;
   }
 
+  // the form for the current step
   function body() {
     if (st.step === 0) return `<h3>Step 1 of 4 · What are you selling?</h3><div style="margin-top:20px">
       <div class="row" style="gap:20px"><div class="field grow"><label for="category">Category</label><select id="category">${Object.keys(PH.PART_TYPES).map((c) => `<option ${c === st.category ? "selected" : ""}>${c}</option>`).join("")}</select></div>
@@ -71,6 +76,7 @@
     return st.files.map((f, i) => `<div class="tthumb${f.done ? "" : " busy"}">${f.url ? `<img src="${f.url}" alt="${esc(f.name)}">` : `<span class="small muted">Adding…</span>`}${f.done ? `<button type="button" class="rm" data-rmfile="${i}" aria-label="Remove ${esc(f.name)}">${ico("x", 14)}</button>` : ""}</div>`).join("");
   }
   const redrawFiles = () => { if ($("#files")) $("#files").innerHTML = fileRows(); };
+  // add photos: only images, max 5, each one is made smaller before upload
   async function addFiles(list) {
     const imgs = Array.from(list).filter((f) => /^image\/(png|jpeg|webp)$/.test(f.type));
     if (imgs.length < list.length) toast("Only JPG, PNG or WebP photos, please.", true);
@@ -102,6 +108,7 @@
     }
     if (st.step === 2) { const a = $("#ask"); maskMoney(a); a.addEventListener("input", compare); compare(); }
   }
+  // compare the asking price with our offer while typing
   function compare() {
     const o = offer(), v = moneyValue($("#ask")); st.askingPrice = v;
     const box = $("#cmp");
@@ -111,6 +118,7 @@
     box.textContent = d > 0 ? `Your price is ${money(d)} above our offer. That's fine: staff will review it and reply with a final offer.` : d < 0 ? `Your price is ${money(-d)} below our offer. Nice: staff will likely accept it.` : "Your price matches our offer.";
   }
   function setErr(id, msg) { const f = $("#f-" + id); if (!f) return; f.classList.toggle("bad", !!msg); const e = f.querySelector(".err"); e.textContent = msg || ""; e.classList.toggle("hidden", !msg); }
+  // check the current step before going to the next one
   function validate() {
     if (st.step === 0) {
       st.category = $("#category").value; st.type = $("#type").value.trim(); st.brand = $("#brand").value.trim(); st.model = $("#model").value.trim();
@@ -130,6 +138,7 @@
     if (t.hasAttribute("data-save")) { if (st.step === 0) { st.category = $("#category").value; st.type = $("#type").value.trim(); st.brand = $("#brand").value.trim(); st.model = $("#model").value.trim(); } saveDraft(); toast("Draft saved on this device."); }
     if (t.dataset.cond) { st.condition = t.dataset.cond; draw(); }
     if (t.dataset.rmfile) { const [f] = st.files.splice(Number(t.dataset.rmfile), 1); if (f && f.url) URL.revokeObjectURL(f.url); redrawFiles(); }
+    // Submit: send the item, then upload the photos one by one
     if (t.id === "submit") {
       st.confirm = $("#confirm").checked;
       $("#confirm-err").textContent = st.confirm ? "" : "Please tick this box to submit."; $("#confirm-err").classList.toggle("hidden", st.confirm);

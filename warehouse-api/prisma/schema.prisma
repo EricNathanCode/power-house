@@ -94,6 +94,7 @@ model Product {
   purchaseOrders  PurchaseOrder[]
   fromTradeIns    TradeIn[]
   image           ProductImage?
+  reviews         Review[]
 
   @@index([category])
   @@map("products")
@@ -138,6 +139,7 @@ model Customer {
 
   orders   Order[]
   tradeIns TradeIn[]
+  reviews  Review[]
 
   @@map("customers")
 }
@@ -307,4 +309,19 @@ model Session {
 
   @@index([expire], map: "IDX_session_expire")
   @@map("session")
+}
+
+// ---------- customer reviews: 1 to 5 stars + a short comment ----------
+model Review {
+  id         Int      @id @default(autoincrement())
+  sku        String
+  customerId String
+  stars      Int // 1 to 5 (checked by the API)
+  comment    String   @default("")
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  product    Product  @relation(fields: [sku], references: [sku], onDelete: Cascade)
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@unique([sku, customerId]) // one review per customer per product (posting again changes it)
+  @@map("reviews")
 }

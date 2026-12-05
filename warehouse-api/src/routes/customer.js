@@ -140,6 +140,18 @@ r.put("/orders/:id/cancel", requireCustomer, route(async (req, res) => {
   res.json(await orders.cancelOrder(req.params.id, req.session.customerId));
 }));
 
+/* POST /api/products/:sku/reviews  { stars: 1-5, comment }  (posting again changes your review) */
+r.post("/products/:sku/reviews", requireCustomer, route(async (req, res) => {
+  const stars = check.int(req.body.stars, "Stars", { min: 1, max: 5 });
+  const comment = check.text(req.body.comment ?? "", "Comment", { min: 0, max: 500 });
+  const sku = req.params.sku, customerId = req.session.customerId;
+  // only customers who received this product can rate it, so there are no fake reviews
+  const bought = await prisma.orderItem.findFirst({ where: { sku, order: { customerId, status: "RECEIVED" } } });
+  if (!bought) throw new ApiError(403, "NOT_BOUGHT", "You can rate this product after you receive it.");
+  await prisma.review.upsert({ where: { sku_customerId: { sku, customerId } }, create: { sku, customerId, stars, comment }, update: { stars, comment } });
+  res.status(201).json(true);
+}));
+
 /* ---------- Sell to Us ---------- */
 
 /* POST /api/trade-ins  { category, type, brand, model, condition, askingPrice, photos } */

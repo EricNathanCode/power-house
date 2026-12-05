@@ -462,6 +462,22 @@ test("a used product made from a trade-in gets the customer's photo", async () =
   assert.ok(img.equals(png), "it is the customer's photo");
 });
 
+test("reviews: only after you receive the product, 1-5 stars, one per customer, no email shown", async () => {
+  const guest = client(), api = client();
+  assert.equal((await guest("POST", "/api/products/SSD-NVME-1TB/reviews", { stars: 5 })).status, 401);
+  await api("POST", "/api/auth/login", { email: "test1@example.com", password: "sample123" });
+  assert.equal((await api("POST", "/api/products/KB-MECH-001/reviews", { stars: 5 })).body.error.code, "NOT_BOUGHT"); // ORD-0004 is not received yet
+  for (const stars of [0, 6, 2.5, "x"]) assert.equal((await api("POST", "/api/products/SSD-NVME-1TB/reviews", { stars })).status, 400);
+  assert.equal((await api("POST", "/api/products/SSD-NVME-1TB/reviews", { stars: 5, comment: "x".repeat(501) })).status, 400);
+  assert.equal((await api("POST", "/api/products/SSD-NVME-1TB/reviews", { stars: 5, comment: "Fast" })).status, 201); // ORD-0005 was received
+  assert.equal((await api("POST", "/api/products/SSD-NVME-1TB/reviews", { stars: 4, comment: "Fast and cool" })).status, 201); // posting again changes it
+  const pub = (await guest("GET", "/api/products/SSD-NVME-1TB/reviews")).body;
+  assert.deepEqual([pub.count, pub.average, pub.reviews[0].name, pub.reviews[0].stars, pub.reviews[0].comment, pub.reviews[0].mine], [1, 4, "Test C.", 4, "Fast and cool", undefined]);
+  assert.ok(!JSON.stringify(pub).includes("@"));
+  assert.equal((await api("GET", "/api/products/SSD-NVME-1TB/reviews")).body.reviews[0].mine, true);
+  assert.deepEqual((await guest("GET", "/api/products/GPU-8GB/reviews")).body, { average: null, count: 0, reviews: [] });
+});
+
 test("too many login tries get blocked for a while", async () => {
   process.env.LOGIN_RATE_LIMIT = "3";
   const small = createApp().listen(0);

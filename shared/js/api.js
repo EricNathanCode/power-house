@@ -147,6 +147,9 @@ const API = (() => {
       if (q) qs.set("q", q);
       return remember(withPhotos(await request("GET", "/products" + (qs.toString() ? "?" + qs : ""))));
     },
+    /* reviews: { average, count, reviews: [{ name, stars, comment, at, mine? }] } */
+    async reviews(sku) { return request("GET", "/products/" + enc(sku) + "/reviews"); },
+    async addReview(sku, stars, comment) { return request("POST", "/products/" + enc(sku) + "/reviews", { stars, comment }); },
     async getProduct(sku) { const p = withPhoto(await request("GET", "/products/" + enc(sku))); remember([p]); return p; },
 
     /* price a cart right away from the product list (the server prices it again when the order is placed) */

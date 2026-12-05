@@ -35,6 +35,13 @@ r.get("/products/:sku/image", route(async (req, res) => {
   res.send(Buffer.from(img.data));
 }));
 
+/* GET /api/products/:sku/reviews  -> { average, count, reviews } (newest first; your own review has mine: true) */
+r.get("/products/:sku/reviews", route(async (req, res) => {
+  const list = await prisma.review.findMany({ where: { sku: req.params.sku }, include: { customer: { select: { name: true } } }, orderBy: { createdAt: "desc" } });
+  const average = list.length ? Math.round((list.reduce((s, x) => s + x.stars, 0) / list.length) * 10) / 10 : null;
+  res.json({ average, count: list.length, reviews: list.map((x) => fmt.review(x, req.session.customerId)) });
+}));
+
 /* POST /api/quote  { lines: [{ sku, qty }] } -> prices from the database, shipping, total */
 r.post("/quote", route(async (req, res) => res.json(await orders.quote(req.body.lines || []))));
 

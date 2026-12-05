@@ -1130,3 +1130,14 @@ button.tthumb:hover, button.tthumb:focus-visible { transform: translateY(-2px); 
 }
 /* 761-900 px: the header search box is dropped (the bottom bar has Search) so logo, Log in, Sign up and cart fit */
 @media (min-width: 761px) and (max-width: 900px) { .nav .search { display: none; } }
+
+/* ---------- product ratings and reviews ---------- */
+.stars { color: #E8A400; letter-spacing: 2px; }
+/* star picker: 5..1 in the HTML + row-reverse, so a checked or hovered star also lights up every star before it */
+.star-pick { border: 0; padding: 0; margin: 0 0 14px; display: flex; flex-direction: row-reverse; justify-content: flex-end; gap: 4px; }
+.star-pick legend { width: 100%; margin-bottom: 6px; }
+.star-pick label { font-size: 30px; line-height: 1; color: transparent; -webkit-text-stroke: 1px #E8A400; cursor: pointer; }
+.star-pick input:checked ~ label, .star-pick label:hover, .star-pick label:hover ~ label { color: #E8A400; }
+.star-pick input:focus-visible + label { outline: 2px solid currentColor; outline-offset: 2px; }
+.review { border-top: 1px solid var(--hud-line, #ddd); padding: 12px 0; }
+.review p { margin: 6px 0 0; }

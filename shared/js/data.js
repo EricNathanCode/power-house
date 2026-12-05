@@ -1,7 +1,6 @@
 /* Power House sample data (SAMPLE DATA ONLY: no real people, prices are made up).
-   PH.SEED is the sample data from our first version, when the website ran without a server.
-   The website now gets everything from the API. PH.CITIES and PH.PART_TYPES at the bottom are still
-   used by the type-to-search fields in the forms. */
+   PH.SEED is loaded into an empty database by prisma/seed.js (npm run db:seed, and the tests use it too).
+   PH.CITIES and PH.PART_TYPES at the bottom are used by the type-to-search fields in the forms. */
 window.PH = window.PH || {};
 
 PH.SEED = {

@@ -64,6 +64,10 @@ const purchaseOrder = (p) => ({
   approvedBy: p.approvedBy, createdAt: phTime(p.createdAt), shippedAt: phTime(p.shippedAt), deliveredAt: phTime(p.deliveredAt)
 });
 
+// reviews show a short name only ("Test C."), never the email
+const shortName = (n) => { const [f, l] = n.trim().split(/\s+/); return l ? `${f} ${l[0]}.` : f; }; // same as the website header
+const review = (r, me) => ({ name: shortName(r.customer.name), stars: r.stars, comment: r.comment, at: phTime(r.createdAt), ...(r.customerId === me ? { mine: true } : {}) });
+
 const movement = (m) => ({ id: m.id, sku: m.sku, change: m.change, reason: m.reason, refId: m.refId, at: phTime(m.at) });
 
 // how related rows are loaded with an order / trade-in
@@ -73,5 +77,5 @@ const TRADE_INCLUDE = { history: { orderBy: [{ at: "asc" }, { id: "asc" }] }, ph
 module.exports = {
   ORDER_LABEL, ORDER_CODE, ORDER_STEPS, TRADE_LABEL, CONDITION_CODE, OFFER_PCT, TRADE_CATEGORY_CODE,
   ORDER_INCLUDE, TRADE_INCLUDE, phTime, targetStock, autoTarget, isLow,
-  product, customer, order, tradeIn, purchaseOrder, movement
+  product, customer, order, tradeIn, purchaseOrder, movement, review
 };
